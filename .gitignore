@@ -22,3 +22,5 @@ node_modules/
 .DS_Store
 *.su*
 *.tstamp
+.vercel
+.env*
