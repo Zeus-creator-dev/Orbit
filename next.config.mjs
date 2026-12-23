@@ -1,5 +1,3 @@
-import createNextApp from "next/app";
-
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // Image optimization is disabled in the MVP since we don't need it
