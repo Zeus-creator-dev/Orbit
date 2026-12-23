@@ -2,7 +2,7 @@ import { z } from "zod";
 
 // Shared validation schemas (PRD §5)
 export const welcomeSchema = z.object({
-  agreed: z.literal(true, { error_map: () => [false, "Please agree to continue"] }),
+  agreed: z.literal(true),
 });
 
 export const accountSchema = z.object({
@@ -11,9 +11,7 @@ export const accountSchema = z.object({
 });
 
 export const ageEligibilitySchema = z.object({
-  age_band: z.enum(["13-15", "16-17", "18-20", "21-25", "26+"], {
-    errorMap: () => [false, "Select your age band"],
-  }),
+  age_band: z.enum(["13-15", "16-17", "18-20", "21-25", "26+"]),
 });
 
 export const basicProfileSchema = z.object({
@@ -25,7 +23,7 @@ export const basicProfileSchema = z.object({
 });
 
 export const interestsSchema = z.object({
-  interests: z.array(z.string().uuid("Select at least one interest")).min(1, "Choose your interests"),
+  interests: z.array(z.string().uuid()).min(1, "Choose your interests"),
 });
 
 export const ambitionsSchema = z.object({
@@ -47,7 +45,9 @@ export const discoveryPreferencesSchema = z.object({
   discover_global: z.boolean(),
 });
 
-export const onboardingStep = z.object({
+export const onboardingStepSchema = z.object({
   step: z.number().min(1).max(9),
   data: z.record(z.unknown()).optional(),
 });
+
+export const onboardingStep = onboardingStepSchema;

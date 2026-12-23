@@ -1,0 +1,9 @@
+@tailwindcss/base;
+@tailwindcss/components;
+@tailwindcss/utilities;
+
+/* Global orbital path motif (subtle geometric accents) */
+body {
+  @apply bg-background text-primary antialiased;
+  font-family: theme('fontFamily.sans');
+}

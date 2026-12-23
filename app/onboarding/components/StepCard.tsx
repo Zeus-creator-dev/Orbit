@@ -2,9 +2,7 @@
 
 import { useState } from "react";
 import { ProgressIndicator } from "./ProgressIndicator";
-import { next } from "react-dom";
-import { useRouter } from "next/navigation";
-import { onboardingStepSchema } from "@/lib/validations";
+import { cn } from "@/lib/utils";
 
 interface StepCardProps {
   step: number;
@@ -14,6 +12,7 @@ interface StepCardProps {
   onBack: () => void;
   data: any;
   className?: string;
+  children?: React.ReactNode;
 }
 
 export function StepCard({
@@ -24,6 +23,7 @@ export function StepCard({
   onBack,
   data,
   className,
+  children,
 }: StepCardProps) {
   const isNextEnabled = isActive && (isCompleted || data?.isValid !== false);
   const buttonClass = cn(
@@ -41,6 +41,21 @@ export function StepCard({
       onBack();
     }
   };
+
+  const stepLabels: Record<number, string> = {
+    1: "Welcome to Orbit",
+    2: "Create your account",
+    3: "Select your age band",
+    4: "Create your profile",
+    5: "Choose your interests",
+    6: "Share your ambitions",
+    7: "Add skills and projects",
+    8: "Set discovery preferences",
+    9: "Review your profile",
+    10: "Complete onboarding",
+  };
+
+  const label = stepLabels[step] || ("Step " + step);
 
   return (
     <div className={cn(
@@ -68,7 +83,7 @@ export function StepCard({
             "hover:bg-primary/90",
             "disabled:opacity-50"
           )}
-          aria-label={isCompleted ? `Step ${step} completed` : `Step ${step} ${isActive ? "active" : "inactive"}`}
+          aria-label={isCompleted ? "Step " + step + " completed" : "Step " + step + " " + (isActive ? "active" : "inactive")}
         >
           {isCompleted ? (
             <svg
@@ -94,26 +109,11 @@ export function StepCard({
       <div className="space-y-3">
         <div className="prose prose-md max-w-2xl">
           <h3 className="text-muted-foreground text-xs font-medium mb-1">
-            {step === 1
-              ? "Welcome to Orbit"
-              : step === 2
-              ? "Create your account"
-              : step === 3
-              ? "Select your age band"
-              : step === 4
-              ? "Create your profile"
-              : step === 5
-              ? "Choose your interests"
-              : step === 6
-              ? "Share your ambitions"
-              : step === 7
-              ? "Add skills and projects"
-              : step === 8
-              ? "Set discovery preferences"
-              : "Review your profile"
-              : "Complete onboarding"}
+            {stepLabels[step] || label}
           </h3>
-          <p className="text-muted-foreground">{data?.description || `Step ${step} description`}</p>
+          <p className="text-muted-foreground">
+            {data?.description || `Step ${step} description`}
+          </p>
         </div>
       </div>
     </div>
