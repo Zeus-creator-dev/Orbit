@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Production
+.next/
+.out/
+.vercel/
+
+# Env variables (keep local secrets!)
+.env
+.env.local
+.env.*.local
+.env.*.secret
+
+# Supabase (local dev)
+.env.doker
+*.log
+.ssr/
+.supabase/
+
+# Misc
+.DS_Store
+*.su*
+*.tstamp
