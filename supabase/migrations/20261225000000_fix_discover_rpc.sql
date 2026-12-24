@@ -124,7 +124,7 @@ alter table circles
 
 drop policy if exists circles_select_demo on circles;
 
-create policy "circles_select_authenticated" on circles
+drop policy if exists "circles_select_authenticated" on circles; create policy "circles_select_authenticated" on circles
   for select to authenticated
   using (true);
 
@@ -163,3 +163,4 @@ create policy "circle_members_insert_eligible" on circle_members
     auth.uid() = user_id
     and public.circle_join_allowed(user_id, circle_id)
   );
+
