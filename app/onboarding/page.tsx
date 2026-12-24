@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ProgressIndicator } from "@/app/onboarding/components/ProgressIndicator";
 import { Step1Welcome } from "@/app/onboarding/components/Step1Welcome";
@@ -12,6 +12,8 @@ import { Step6Ambitions } from "@/app/onboarding/components/Step6Ambitions";
 import { Step7Skills } from "@/app/onboarding/components/Step7Skills";
 import { Step8Discovery } from "@/app/onboarding/components/Step8Discovery";
 import { Step9Review } from "@/app/onboarding/components/Step9Review";
+import { CompletionScreen } from "@/app/onboarding/components/CompletionScreen";
+import { BrandMark } from "@/app/onboarding/components/ui";
 import type { Catalog, ReviewData } from "@/app/onboarding/components/types";
 
 const TOTAL_STEPS = 9;
@@ -33,9 +35,9 @@ export default function OnboardingPage() {
   const [currentStep, setCurrentStep] = useState(1);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [review, setReview] = useState<ReviewData | null>(null);
+  const [justCompleted, setJustCompleted] = useState(false);
 
   // Resume from the server once.
   useEffect(() => {
@@ -128,7 +130,10 @@ export default function OnboardingPage() {
         return;
       }
       if (json.onboardingCompleted) {
-        router.push("/discover");
+        // Stay on this page for the handoff screen; entering Orbit is a
+        // deliberate next action from there.
+        setJustCompleted(true);
+        setSaving(false);
         return;
       }
       const next = json.nextStep ?? step + 1;
@@ -140,7 +145,18 @@ export default function OnboardingPage() {
     }
   };
 
-  const handleNext = (step: number, data: Record<string, unknown>) => void persistStep(step, data);
+  const handleNext = (step: number, data: Record<string, unknown>) => {
+    // Step 1 persists nothing (the route just advances), and the route
+    // requires a session — so a brand-new, unauthenticated user advances
+    // locally instead of a PATCH that would 401. Authenticated users keep
+    // the PATCH so their server-side step counter stays in sync.
+    if (step === 1 && !authenticated) {
+      setError(null);
+      setCurrentStep(2);
+      return;
+    }
+    void persistStep(step, data);
+  };
 
   const handleBack = () => {
     if (currentStep > 1) {
@@ -209,8 +225,28 @@ export default function OnboardingPage() {
 
   if (loading) {
     return (
-      <div className="w-full max-w-md mx-auto py-16 px-4">
-        <p className="text-sm text-muted-foreground text-center">Loading your space…</p>
+      <div className="flex w-full max-w-xl flex-col items-center py-10">
+        <BrandMark className="animate-fade" />
+        <p className="mt-6 text-sm text-muted-foreground" aria-live="polite">
+          Loading your space…
+        </p>
+      </div>
+    );
+  }
+
+  // Handoff screen after step 9 completes onboarding.
+  if (justCompleted) {
+    return (
+      <div className="w-full max-w-xl">
+        <OnboardingChrome showSignIn={false}>
+          <div className="mb-6">
+            <h1 className="text-lg font-semibold tracking-tight text-foreground">You&apos;re in</h1>
+            <p className="text-sm text-muted-foreground">Everything is saved. Welcome to Orbit.</p>
+          </div>
+          <div key="completion" className="animate-step">
+            <CompletionScreen onContinue={() => router.push("/discover")} />
+          </div>
+        </OnboardingChrome>
       </div>
     );
   }
@@ -226,27 +262,54 @@ export default function OnboardingPage() {
   };
 
   return (
-    <div className="w-full max-w-md mx-auto py-8 px-4">
+    <OnboardingChrome showSignIn={!authenticated}>
       <div className="mb-6">
-        <p className="text-lg font-semibold text-foreground">Join Orbit</p>
+        <h1 className="text-lg font-semibold tracking-tight text-foreground">Join Orbit</h1>
         <p className="text-sm text-muted-foreground">
-          A few short steps and you're in. Everything is saved as you go.
+          A few short steps and you&apos;re in. Everything saves as you go.
         </p>
       </div>
 
-      <ProgressIndicator currentStep={currentStep} completedSteps={completedSteps} />
+      <ProgressIndicator
+        currentStep={currentStep}
+        completedSteps={completedSteps}
+        className="mb-6"
+      />
 
-      {currentStep === 1 && <Step1Welcome {...stepProps} />}
-      {currentStep === 2 && (
-        <Step2Account {...stepProps} onRegister={onRegister} onSignIn={onSignIn} />
-      )}
-      {currentStep === 3 && <Step3AgeBand {...stepProps} />}
-      {currentStep === 4 && <Step4Profile {...stepProps} />}
-      {currentStep === 5 && <Step5Interests {...stepProps} />}
-      {currentStep === 6 && <Step6Ambitions {...stepProps} />}
-      {currentStep === 7 && <Step7Skills {...stepProps} />}
-      {currentStep === 8 && <Step8Discovery {...stepProps} />}
-      {currentStep === 9 && <Step9Review {...stepProps} onEdit={handleEdit} />}
+      {/* Keyed so every step change animates in (fade-rise). */}
+      <div key={currentStep} className="animate-step">
+        {currentStep === 1 && <Step1Welcome {...stepProps} />}
+        {currentStep === 2 && (
+          <Step2Account {...stepProps} onRegister={onRegister} onSignIn={onSignIn} />
+        )}
+        {currentStep === 3 && <Step3AgeBand {...stepProps} />}
+        {currentStep === 4 && <Step4Profile {...stepProps} />}
+        {currentStep === 5 && <Step5Interests {...stepProps} />}
+        {currentStep === 6 && <Step6Ambitions {...stepProps} />}
+        {currentStep === 7 && <Step7Skills {...stepProps} />}
+        {currentStep === 8 && <Step8Discovery {...stepProps} />}
+        {currentStep === 9 && <Step9Review {...stepProps} onEdit={handleEdit} />}
+      </div>
+    </OnboardingChrome>
+  );
+}
+
+/** Shared page furniture: brand header with sign-in link, centered column. */
+function OnboardingChrome({ children, showSignIn }: { children: ReactNode; showSignIn: boolean }) {
+  return (
+    <div className="flex w-full flex-col">
+      <header className="mb-8 flex items-center justify-between">
+        <BrandMark />
+        {showSignIn ? (
+          <a
+            href="/sign-in"
+            className="rounded-full px-3.5 py-2 text-sm font-medium text-foreground hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Sign in
+          </a>
+        ) : null}
+      </header>
+      <div className="mx-auto w-full max-w-xl">{children}</div>
     </div>
   );
 }

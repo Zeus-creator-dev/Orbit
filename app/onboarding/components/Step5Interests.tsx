@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { cn } from "@/lib/utils";
-import { Card, StepHeading, Button, ErrorNote } from "./ui";
+import { Card, StepHeading, ErrorNote, StepFooter } from "./ui";
 import { CatalogMultiSelect } from "./CatalogMultiSelect";
 import type { StepProps } from "./types";
 
@@ -27,7 +26,7 @@ export function Step5Interests({ onSave, onBack, saving, error, catalog }: StepP
       <StepHeading
         eyebrow="Your profile"
         title="What are you into?"
-        description="Pick the things that describe you. Search or browse by category — choose at least one."
+        description="Pick everything that describes you — it's how we find your people. Choose at least one."
       />
 
       <CatalogMultiSelect
@@ -37,16 +36,19 @@ export function Step5Interests({ onSave, onBack, saving, error, catalog }: StepP
         placeholder="Search interests…"
       />
 
+      {ids.length === 0 ? (
+        <p className="mt-3 text-xs text-muted-foreground">Select at least one to continue.</p>
+      ) : null}
+
       {error ? <div className="mt-4"><ErrorNote>{error}</ErrorNote></div> : null}
 
-      <div className={cn("mt-8 flex items-center justify-between gap-3")}>
-        <Button variant="ghost" type="button" onClick={onBack} disabled={saving}>
-          Back
-        </Button>
-        <Button type="button" onClick={submit} disabled={saving || ids.length === 0}>
-          {saving ? "Saving…" : "Continue"}
-        </Button>
-      </div>
+      <StepFooter
+        onBack={onBack}
+        onContinue={submit}
+        saving={saving}
+        continueDisabled={saving || ids.length === 0}
+        continueLabel={ids.length ? `Continue with ${ids.length} selected` : "Continue"}
+      />
     </Card>
   );
 }

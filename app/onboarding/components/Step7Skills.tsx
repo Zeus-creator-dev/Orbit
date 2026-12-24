@@ -1,9 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, X } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { Card, StepHeading, Button, Field, TextInput, ErrorNote } from "./ui";
+import { Plus, Trash2 } from "lucide-react";
+import {
+  Card,
+  StepHeading,
+  Field,
+  TextInput,
+  ErrorNote,
+  StepFooter,
+} from "./ui";
 import { CatalogMultiSelect } from "./CatalogMultiSelect";
 import type { StepProps } from "./types";
 
@@ -12,13 +18,20 @@ interface ProjectDraft {
   description: string;
 }
 
+const PROJECT_EXAMPLES = [
+  "A campus events app",
+  "My first game in Unity",
+  "A data project for class",
+];
+
 /**
  * Step 7 — Skills & projects (lightweight, fully optional).
  *
  * A student can reach this step with zero skills and zero projects and still
  * continue — the step route accepts an empty payload (skillsSchema is optional).
- * The Continue button is therefore always enabled. Projects are a local draft
- * list that is fully replaced on save.
+ * The Continue button is therefore always enabled, and "Skip for now" makes
+ * that explicit without framing it as the wrong choice. Projects are a local
+ * draft list that is fully replaced on save.
  */
 export function Step7Skills({ onSave, onBack, saving, error, catalog }: StepProps) {
   const [skillIds, setSkillIds] = useState<string[]>([]);
@@ -51,7 +64,8 @@ export function Step7Skills({ onSave, onBack, saving, error, catalog }: StepProp
       <StepHeading
         eyebrow="Your orbit"
         title="Show what you bring"
-        description="Optional. Add a few skills and a project or two if you like — or skip straight to the next step."
+        description="Optional — skip it and come back any time. Add a few skills and a project or two to help others find you."
+        optional
       />
 
       <div className="space-y-6">
@@ -61,48 +75,57 @@ export function Step7Skills({ onSave, onBack, saving, error, catalog }: StepProp
             value={skillIds}
             onChange={setSkillIds}
             placeholder="Search skills…"
+            compact
           />
         </Field>
 
         <div>
-          <div className="flex items-center justify-between mb-2">
+          <div className="flex items-baseline justify-between mb-2">
             <label className="text-sm font-medium text-foreground">Projects</label>
             <button
               type="button"
               onClick={addProject}
-              className="inline-flex items-center gap-1 text-sm font-medium text-foreground hover:text-primary"
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-foreground hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Add project
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add project
             </button>
           </div>
 
           {projects.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No projects yet.</p>
+            <div className="rounded-xl border border-dashed border-input p-4">
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Anything you&apos;ve built works — a course project, a game, a
+                club, a side project. For example:{" "}
+                {PROJECT_EXAMPLES.map((ex, i) => (
+                  <span key={ex} className="font-medium text-muted-700">
+                    {ex}
+                    {i < PROJECT_EXAMPLES.length - 1 ? ", " : "."}
+                  </span>
+                ))}
+              </p>
+            </div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-3">
               {projects.map((p, i) => (
-                <div
-                  key={i}
-                  className="relative rounded-xl border border-border bg-background p-3.5 space-y-3"
-                >
+                <div key={i} className="relative rounded-2xl border border-border bg-background p-4 space-y-3">
                   <button
                     type="button"
                     onClick={() => removeProject(i)}
-                    className="absolute top-3 right-3 text-muted-foreground hover:text-destructive"
                     aria-label={`Remove project ${i + 1}`}
+                    className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <X className="w-4 h-4" aria-hidden="true" />
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
                   <TextInput
                     value={p.title}
                     onChange={(e) => updateProject(i, { title: e.target.value })}
-                    placeholder="Project title"
+                    placeholder="What did you build?"
                     maxLength={80}
                   />
                   <TextInput
                     value={p.description}
                     onChange={(e) => updateProject(i, { description: e.target.value })}
-                    placeholder="What is it? (optional)"
+                    placeholder="One line about it (optional)"
                     maxLength={500}
                   />
                 </div>
@@ -114,14 +137,13 @@ export function Step7Skills({ onSave, onBack, saving, error, catalog }: StepProp
 
       {error ? <div className="mt-4"><ErrorNote>{error}</ErrorNote></div> : null}
 
-      <div className={cn("mt-8 flex items-center justify-between gap-3")}>
-        <Button variant="ghost" type="button" onClick={onBack} disabled={saving}>
-          Back
-        </Button>
-        <Button type="button" onClick={submit} disabled={saving}>
-          {saving ? "Saving…" : "Continue"}
-        </Button>
-      </div>
+      <StepFooter
+        onBack={onBack}
+        onContinue={submit}
+        saving={saving}
+        onSkip={() => onSave(7, { skills: skillIds, projects: [] })}
+        skipLabel="Skip for now"
+      />
     </Card>
   );
 }
