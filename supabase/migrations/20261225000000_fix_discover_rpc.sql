@@ -157,10 +157,11 @@ $$;
 revoke execute on function public.circle_join_allowed(uuid, uuid) from anon;
 grant execute on function public.circle_join_allowed(uuid, uuid) to authenticated;
 
-create policy "circle_members_insert_eligible" on circle_members
+drop policy if exists "circle_members_insert_eligible" on circle_members; create policy "circle_members_insert_eligible" on circle_members
   for insert to authenticated
   with check (
     auth.uid() = user_id
     and public.circle_join_allowed(user_id, circle_id)
   );
+
 
