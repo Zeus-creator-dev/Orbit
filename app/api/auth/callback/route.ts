@@ -1,24 +1,33 @@
-import { createServerClient } from "@supabase/supabase-js";
+import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
+import type { CookieOptions } from "@supabase/ssr";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
 export async function GET(request: NextRequest) {
-  const { searchParams, pathname } = new URL(request.url);
+  const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
 
   const cookieStore = await cookies();
 
   const supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-    cookieStorage: {
-      getItem: (name) => cookieStore.get(name)?.value,
-      setItem: (name, value) => {
-        cookieStore.set(name, value, { path: "/", httpOnly: true, secure: process.env.NODE_ENV === "production" });
-      },
-      removeItem: (name) => {
-        cookieStore.set(name, "", { path: "/", expires: new Date(0) });
+    cookies: {
+      getAll: async () =>
+        cookieStore
+          .getAll()
+          .map((c) => ({ name: c.name, value: c.value })),
+      setAll: async (cookiesToSet: { name: string; value: string; options: CookieOptions }[]) => {
+        cookiesToSet.forEach(({ name, value, options }) => {
+          cookieStore.set(name, value, {
+            path: "/",
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            ...options,
+          });
+        });
       },
     },
   });

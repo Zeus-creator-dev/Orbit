@@ -20,6 +20,7 @@ export const basicProfileSchema = z.object({
   education_stage: z.enum(["high_school", "university", "other"]),
   country_code: z.string().length(2, "Select your country").optional(),
   city_region: z.string().max(100, "Enter a broad city or region").optional(),
+  bio: z.string().max(200, "Bio too long").optional(),
 });
 
 export const interestsSchema = z.object({
@@ -43,6 +44,9 @@ export const skillsSchema = z.object({
 export const discoveryPreferencesSchema = z.object({
   discover_local: z.boolean(),
   discover_global: z.boolean(),
+  profile_visibility: z.enum(["public", "connections_only"]),
+  discover_communities: z.boolean(),
+  discover_circles: z.boolean(),
 });
 
 export const onboardingStepSchema = z.object({

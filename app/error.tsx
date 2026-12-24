@@ -1,7 +1,5 @@
 "use client";
 
-import { ReactNode } from "react";
-
 export default function GlobalError({
   error,
   reset,

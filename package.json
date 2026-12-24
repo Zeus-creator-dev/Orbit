@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "preview": "supabase start"
   },
   "dependencies": {
@@ -34,6 +35,7 @@
     "prettier": "^3.3.3",
     "prettier-plugin-tailwindcss": "^0.6.12",
     "tailwindcss": "^4.0.18",
-    "typescript": "5.6.2"
+    "typescript": "5.6.2",
+    "vitest": "^2.1.9"
   }
 }

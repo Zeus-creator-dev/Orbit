@@ -2,109 +2,192 @@
 
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { discoveryPreferencesSchema } from "@/lib/validations";
+import { Card, StepHeading, Button, ErrorNote } from "./ui";
+import type { StepProps } from "./types";
 
-export function Step8Discovery({ onNext, onBack, step, isActive, isCompleted, data }: any) {
-  const [formData, setFormData] = useState<{ discover_local: boolean; discover_global: boolean }>({
+interface Prefs {
+  discover_local: boolean;
+  discover_global: boolean;
+  profile_visibility: "public" | "connections_only";
+  discover_communities: boolean;
+  discover_circles: boolean;
+}
+
+function Toggle({
+  label,
+  description,
+  checked,
+  onChange,
+}: {
+  label: string;
+  description: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className={cn(
+        "w-full flex items-start gap-3 rounded-xl border p-3.5 text-left transition-colors",
+        checked ? "border-primary bg-accent" : "border-border bg-background hover:bg-muted",
+      )}
+    >
+      <span
+        className={cn(
+          "relative mt-0.5 w-9 h-5 rounded-full shrink-0 transition-colors",
+          checked ? "bg-primary" : "bg-muted-300",
+        )}
+        aria-hidden="true"
+      >
+        <span
+          className={cn(
+            "absolute top-0.5 w-4 h-4 rounded-full bg-background transition-transform",
+            checked ? "translate-x-4" : "translate-x-0.5",
+          )}
+        />
+      </span>
+      <span>
+        <span className="block text-sm font-medium text-foreground">{label}</span>
+        <span className="block text-xs text-muted-foreground mt-0.5">{description}</span>
+      </span>
+    </button>
+  );
+}
+
+/**
+ * Step 8 — Discovery preferences.
+ *
+ * All five fields are required by discoveryPreferencesSchema, so every one is
+ * sent on save (with sensible defaults pre-selected). Location here is broad
+ * only (country / optional city/region set in step 4) — no GPS, no live
+ * location, ever.
+ */
+export function Step8Discovery({ onSave, onBack, saving, error }: StepProps) {
+  const [prefs, setPrefs] = useState<Prefs>({
     discover_local: true,
-    discover_global: false,
+    discover_global: true,
+    profile_visibility: "public",
+    discover_communities: false,
+    discover_circles: false,
   });
 
+  const set = <K extends keyof Prefs>(key: K, value: Prefs[K]) =>
+    setPrefs((prev) => ({ ...prev, [key]: value }));
+
+  const submit = () =>
+    onSave(8, prefs as unknown as Record<string, unknown>);
+
   return (
-    <div className="space-y-3">
-      <div className="prose prose-md max-w-2xl">
-        <h3 className="text-muted-foreground text-xs font-medium mb-1">
-          Set discovery preferences
-        </h3>
-        <p className="text-muted-foreground">
-          Choose where you'd like to discover other students.
-        </p>
-      </div>
+    <Card>
+      <StepHeading
+        eyebrow="Your orbit"
+        title="How do you want to discover?"
+        description="Tune how Orbit shows people to you and how others see you. You can change these later."
+      />
 
-      <form className="mt-6 space-y-4">
-        <div>
-          <p className="text-sm text-muted-foreground/60 mb-4">
-            Where can other students find you?
+      <div className="space-y-4">
+        <div className="space-y-2">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Where to look
           </p>
-
-          <div className="space-y-3">
-            <label
-              className={cn(
-                "flex items-start items-center gap-3 cursor-pointer select-none",
-                "group"
-              )}
-            >
-              <input
-                type="radio"
-                value="local"
-                checked={formData.discover_local}
-                onChange={() => setFormData({ ...formData, discover_local: true, discover_global: false })}
-                className="w-4 h-4 rounded border-flex flex-shrink-0 cursor-pointer"
-              />
-              <div className="flex-1">
-                <p className="text-sm font-medium">Local students</p>
-                <p className="text-xs text-muted-foreground/60">
-                  Students near your location
-                </p>
-              </div>
-            </label>
-
-            <label
-              className={cn(
-                "flex items-start items-center gap-3 cursor-pointer select-none",
-                "group"
-              )}
-            >
-              <input
-                type="radio"
-                value="global"
-                checked={formData.discover_global}
-                onChange={() => setFormData({ ...formData, discover_local: false, discover_global: true })}
-                className="w-4 h-4 rounded border-flex flex-shrink-0 cursor-pointer"
-              />
-              <div className="flex-1">
-                <p className="text-sm font-medium">Global students</p>
-                <p className="text-xs text-muted-foreground/60">
-                  Students worldwide
-                </p>
-              </div>
-            </label>
-          </div>
-
-          {formData.discover_local && formData.discover_global && (
-            <p className="text-xs text-primary">
-              You've selected both local and global discovery
-            </p>
-          )}
+          <Toggle
+            label="Near me"
+            description="Prioritise students in your country / region."
+            checked={prefs.discover_local}
+            onChange={(v) => set("discover_local", v)}
+          />
+          <Toggle
+            label="Around the world"
+            description="Include students from everywhere, not just your area."
+            checked={prefs.discover_global}
+            onChange={(v) => set("discover_global", v)}
+          />
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            try {
-              discoveryPreferencesSchema.parse(formData);
-              onNext();
-            } catch (error) {
-              // Schema validation
-            }
-          }}
-          disabled={!formData.discover_local && !formData.discover_global}
-          className={cn(
-            "w-full py-3 rounded-md transition-colors duration-300",
-            "bg-primary text-background hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-            data?.isValid === false ? "opacity-50 cursor-not-allowed" : ""
-          )}
-          aria-label={formData.discover_local || formData.discover_global ? "Step 8 submitted" : "Select discovery preferences"}
-        >
-          {isCompleted ? (
-            <svg className="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M1 6l2 2 4-4m5 15a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-          ) : (
-            <span className="text-muted-foreground">Step 8</span>
-          )}
-        </button>
-      </form>
-    </div>
+        <div className="space-y-2">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Who can see you
+          </p>
+          <div
+            role="radiogroup"
+            aria-label="Profile visibility"
+            className="grid grid-cols-1 sm:grid-cols-2 gap-2"
+          >
+            <VisibilityOption
+              label="Anyone on Orbit"
+              description="Your public profile is visible to all students."
+              selected={prefs.profile_visibility === "public"}
+              onClick={() => set("profile_visibility", "public")}
+            />
+            <VisibilityOption
+              label="Connections only"
+              description="Only people you've connected with can view your profile."
+              selected={prefs.profile_visibility === "connections_only"}
+              onClick={() => set("profile_visibility", "connections_only")}
+            />
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Explore
+          </p>
+          <Toggle
+            label="Communities"
+            description="See groups you can join based on your interests."
+            checked={prefs.discover_communities}
+            onChange={(v) => set("discover_communities", v)}
+          />
+          <Toggle
+            label="Circles"
+            description="Get suggestions for small circles to explore."
+            checked={prefs.discover_circles}
+            onChange={(v) => set("discover_circles", v)}
+          />
+        </div>
+      </div>
+
+      {error ? <div className="mt-4"><ErrorNote>{error}</ErrorNote></div> : null}
+
+      <div className={cn("mt-8 flex items-center justify-between gap-3")}>
+        <Button variant="ghost" type="button" onClick={onBack} disabled={saving}>
+          Back
+        </Button>
+        <Button type="button" onClick={submit} disabled={saving}>
+          {saving ? "Saving…" : "Continue"}
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+function VisibilityOption({
+  label,
+  description,
+  selected,
+  onClick,
+}: {
+  label: string;
+  description: string;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      onClick={onClick}
+      className={cn(
+        "w-full text-left rounded-xl border p-3.5 transition-colors",
+        selected ? "border-primary bg-accent" : "border-border bg-background hover:bg-muted",
+      )}
+    >
+      <span className="block text-sm font-medium text-foreground">{label}</span>
+      <span className="block text-xs text-muted-foreground mt-0.5">{description}</span>
+    </button>
   );
 }

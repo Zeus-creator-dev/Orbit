@@ -24,7 +24,9 @@ export function truncateWords(text: string, maxWords: number): string {
 }
 
 // Check if user is onboarding completed
-export function isOnboardingComplete(profiles: any): boolean {
+export function isOnboardingComplete(
+  profiles: { onboarding_completed?: boolean } | null | undefined
+): boolean {
   return profiles?.onboarding_completed === true;
 }
 

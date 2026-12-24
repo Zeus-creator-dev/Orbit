@@ -1,18 +1,20 @@
 import { NextResponse } from "next/server";
-import { createServerSupabaseClient, createServiceRoleClient } from "@/lib/supabase";
+import { createServerSupabaseClient } from "@/lib/supabase";
 import { accountSchema } from "@/lib/validations";
 import { z } from "zod";
 
 export const runtime = "nodejs";
 
-// Dev-only email confirmation bypass. Must never be active in production.
-function devBypassEnabled(): boolean {
-  return (
-    process.env.NODE_ENV !== "production" &&
-    process.env.SUPABASE_DEMO_EMAIL_BYPASS === "true"
-  );
-}
-
+/**
+ * Register a new user via Supabase Auth.
+ *
+ * Email confirmation is NOT performed here. When GoTrue has confirmation
+ * enabled, `signUp` returns no session and `requiresEmailConfirmation` is
+ * true; the confirmation step is handled entirely by Supabase's auth email
+ * hook (see `supabase/email-confirmation-hook/`), never by this app. Keeping
+ * any confirmation bypass out of the application means it cannot be triggered
+ * through the client, so it cannot run in production via the app.
+ */
 export async function POST(request: Request) {
   try {
     const body = await request.json();
@@ -26,19 +28,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
-    // If email confirmations are on and dev bypass is enabled, auto-confirm
-    // via the service role so the user can continue onboarding immediately.
-    if (data.user && !data.session && devBypassEnabled()) {
-      const serviceRole = createServiceRoleClient();
-      await serviceRole.auth.admin.updateUserById(data.user.id, {
-        email_confirm: true,
-      });
-    }
-
     return NextResponse.json({
       user: data.user,
       requiresEmailConfirmation: !data.session,
-      devBypass: devBypassEnabled(),
     });
   } catch (error) {
     if (error instanceof z.ZodError) {

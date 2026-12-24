@@ -1,190 +1,156 @@
 "use client";
 
 import { useState } from "react";
+import { COUNTRY_OPTIONS } from "@/lib/countries";
 import { cn } from "@/lib/utils";
-import { basicProfileSchema } from "@/lib/validations";
+import { Card, StepHeading, Button, Field, TextInput, TextArea, Select, ErrorNote } from "./ui";
+import type { StepProps } from "./types";
 
-export function Step4Profile({ onNext, onBack, step, isActive, isCompleted, data }: any) {
-  const [formData, setFormData] = useState<{
-    display_name: string;
-    username: string;
-    education_stage?: string;
-    country_code?: string;
-    city_region?: string;
-  }>({
-    display_name: "",
-    username: "",
-    education_stage: "university",
-  });
-  const [errors, setErrors] = useState<{ display_name?: string; username?: string }>({});
+const EDUCATION_STAGES = [
+  { value: "high_school", label: "High school" },
+  { value: "university", label: "University" },
+  { value: "other", label: "Other / not studying" },
+];
 
-  const handleSubmit = () => {
-    try {
-      basicProfileSchema.parse(formData);
-      onNext();
-    } catch (error: any) {
-      const err: any = {};
-      error.issues.forEach((issue: any) => {
-        if (issue.path && issue.path[0]) {
-          err[issue.path[0]] = issue.message;
-        }
-      });
-      setErrors(err);
-    }
+/**
+ * Step 4 — Basic profile.
+ *
+ * Username collisions surface as a 409 from the step route (SQL 23505) and are
+ * shown here via `error`. Location stays broad + optional: country code and a
+ * free-text city/region — never a precise address.
+ */
+export function Step4Profile({ onSave, onBack, saving, error }: StepProps) {
+  const [displayName, setDisplayName] = useState("");
+  const [username, setUsername] = useState("");
+  const [education, setEducation] = useState<string>("university");
+  const [country, setCountry] = useState("");
+  const [city, setCity] = useState("");
+  const [bio, setBio] = useState("");
+
+  const nameError = !displayName.trim() ? "Display name is required." : null;
+  const userError =
+    username.trim().length < 3
+      ? "Username needs at least 3 characters."
+      : username.length > 20
+        ? "Username must be 20 characters or fewer."
+        : !/^[a-z0-9_.-]+$/.test(username.toLowerCase())
+          ? "Use letters, numbers, dots, dashes, or underscores."
+          : null;
+  const canSubmit = !!displayName.trim() && !userError && !saving;
+
+  const submit = () => {
+    if (!canSubmit) return;
+    const data: Record<string, unknown> = {
+      display_name: displayName.trim(),
+      username: username.trim().toLowerCase(),
+      education_stage: education,
+    };
+    if (country) data.country_code = country;
+    if (city.trim()) data.city_region = city.trim();
+    if (bio.trim()) data.bio = bio.trim();
+    onSave(4, data);
   };
 
   return (
-    <div className="space-y-3">
-      <div className="prose prose-md max-w-2xl">
-        <h3 className="text-muted-foreground text-xs font-medium mb-1">
-          Create your profile
-        </h3>
-        <p className="text-muted-foreground">
-          Let other students find you by sharing a bit about who you are.
-        </p>
+    <Card>
+      <StepHeading
+        eyebrow="Your profile"
+        title="Set up your profile"
+        description="This is how other students will find you. Everything except the city/region is required."
+      />
+
+      <div className="space-y-4">
+        <Field label="Display name" hint="3–50 characters" htmlFor="onb-dname">
+          <TextInput
+            id="onb-dname"
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            placeholder="How should we show your name?"
+            maxLength={50}
+          />
+        </Field>
+
+        <Field label="Username" hint="Unique · 3–20 characters" htmlFor="onb-username">
+          <div className="flex items-center">
+            <span className="pl-3 text-muted-foreground text-sm">@</span>
+            <TextInput
+              id="onb-username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="yourname"
+              maxLength={20}
+              autoComplete="off"
+            />
+          </div>
+          {userError ? (
+            <p className="text-xs text-destructive mt-1">{userError}</p>
+          ) : null}
+        </Field>
+
+        <Field label="Where you study" htmlFor="onb-edu">
+          <Select
+            id="onb-edu"
+            value={education}
+            onChange={(e) => setEducation(e.target.value)}
+          >
+            {EDUCATION_STAGES.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+
+        <Field label="Country" hint="Optional" htmlFor="onb-country">
+          <Select
+            id="onb-country"
+            value={country}
+            onChange={(e) => setCountry(e.target.value)}
+          >
+            <option value="">Select a country</option>
+            {COUNTRY_OPTIONS.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+
+        <Field label="City or region" hint="Optional · broad only" htmlFor="onb-city">
+          <TextInput
+            id="onb-city"
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+            placeholder="e.g. Lisbon, Ontario"
+            maxLength={100}
+          />
+        </Field>
+
+        <Field label="Short bio" hint="Optional · up to 200 characters" htmlFor="onb-bio">
+          <TextArea
+            id="onb-bio"
+            value={bio}
+            onChange={(e) => setBio(e.target.value)}
+            placeholder="A few words about who you are and what you're into."
+            maxLength={200}
+            rows={3}
+          />
+        </Field>
       </div>
 
-      <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
-        <div>
-          <label className="block text-sm font-medium mb-2">
-            Display name
-          </label>
-          <input
-            value={formData.display_name}
-            onChange={(e) =>
-              setFormData({ ...formData, display_name: e.target.value })
-            }
-            placeholder="Your name"
-            className={cn(
-              "block w-full rounded-md border px-3 py-2 text-base ring-offset-background transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
-              errors.display_name ? "border-red-500 text-red-600" : ""
-            )}
-            aria-invalid={!!errors.display_name}
-            aria-describedby={errors.display_name ? "display-name-error" : undefined}
-          />
-          {errors.display_name && (
-            <p className="mt-1 text-xs text-red-600" id="display-name-error">
-              {errors.display_name}
-            </p>
-          )}
-        </div>
+      {error ? <div className="mt-4"><ErrorNote>{error}</ErrorNote></div> : null}
 
-        <div>
-          <label className="block text-sm font-medium mb-2">
-            Username
-          </label>
-          <input
-            value={formData.username}
-            onChange={(e) =>
-              setFormData({ ...formData, username: e.target.value })
-            }
-            placeholder="john_doe"
-            className={cn(
-              "block w-full rounded-md border px-3 py-2 text-base ring-offset-background transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
-              errors.username ? "border-red-500 text-red-600" : ""
-            )}
-            aria-invalid={!!errors.username}
-            aria-describedby={errors.username ? "username-error" : undefined}
-          />
-          {errors.username && (
-            <p className="mt-1 text-xs text-red-600" id="username-error">
-              {errors.username}
-            </p>
-          )}
-        </div>
-
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium mb-2">
-              Education stage
-            </label>
-            <select
-              value={formData.education_stage ?? "university"}
-              onChange={(e) =>
-                setFormData({
-                  ...formData,
-                  education_stage: e.target.value as
-                    | "high_school"
-                    | "university"
-                    | "other",
-                })
-              }
-              className={cn(
-                "block w-full rounded-md border px-3 py-2 text-base ring-offset-background transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
-              )}
-              aria-label="Education stage"
-            >
-              <option value="high_school">High school</option>
-              <option value="university">University</option>
-              <option value="other">Other</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-2">
-              Country
-            </label>
-            <select
-              value={formData.country_code ?? ""}
-              onChange={(e) =>
-                setFormData({ ...formData, country_code: e.target.value || undefined })
-              }
-              className={cn(
-                "block w-full rounded-md border px-3 py-2 text-base ring-offset-background transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
-              )}
-              aria-label="Country"
-            >
-              <option value="">Select country</option>
-              <option value="US">United States</option>
-              <option value="CA">Canada</option>
-              <option value="GB">United Kingdom</option>
-              <option value="AU">Australia</option>
-              <option value="DE">Germany</option>
-              <option value="JP">Japan</option>
-            </select>
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium mb-2">
-            City or region
-          </label>
-          <input
-            value={formData.city_region ?? ""}
-            onChange={(e) =>
-              setFormData({ ...formData, city_region: e.target.value || undefined })
-            }
-            placeholder="New York, London, Tokyo..."
-            className={cn(
-              "block w-full rounded-md border px-3 py-2 text-base ring-offset-background transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
-            )}
-            aria-label="City or region"
-          />
-        </div>
-
-        <button
-          type="submit"
-          disabled={
-            !formData.display_name ||
-            !formData.username ||
-            !formData.education_stage
-          }
-          className={cn(
-            "w-full py-3 rounded-md transition-colors duration-300",
-            "bg-primary text-background hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-            data?.isValid === false ? "opacity-50 cursor-not-allowed" : ""
-          )}
-          aria-label={formData.display_name && formData.username ? "Step 4 submitted" : "Fill in profile details"}
-        >
-          {isCompleted ? (
-            <svg className="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M1 6l2 2 4-4m5 15a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-          ) : (
-            <span className="text-muted-foreground">Step 4</span>
-          )}
-        </button>
-      </form>
-    </div>
+      <div className={cn("mt-8 flex items-center justify-between gap-3")}>
+        <Button variant="ghost" type="button" onClick={onBack} disabled={saving}>
+          Back
+        </Button>
+        <Button type="button" onClick={submit} disabled={!canSubmit}>
+          {saving ? "Saving…" : "Continue"}
+        </Button>
+        {nameError && displayName === "" ? (
+          <span className="sr-only">Display name required</span>
+        ) : null}
+      </div>
+    </Card>
   );
 }

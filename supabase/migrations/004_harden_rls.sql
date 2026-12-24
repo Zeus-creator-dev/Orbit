@@ -82,7 +82,7 @@ create or replace view profiles_public as
   where p.onboarding_completed
     and exists (
       select 1 from auth.users u
-      where u.id = p.id and u.confirmed_at is not null
+      where u.id = p.id and u.email_confirmed_at is not null
     )
     and not exists (
       select 1 from blocked_users bu

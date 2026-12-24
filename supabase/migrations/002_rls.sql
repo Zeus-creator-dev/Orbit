@@ -22,7 +22,7 @@ stable
 as $$
   select
     (select onboarding_completed from profiles where id = target_uuid)
-    and (select confirmed_at is not null from auth.users where id = target_uuid)
+    and (select email_confirmed_at is not null from auth.users where id = target_uuid)
     and not exists (
       select 1 from blocked_users bu
       where (bu.blocker_id = can_view_profile.viewer_uuid and bu.blocked_user_id = can_view_profile.target_uuid)

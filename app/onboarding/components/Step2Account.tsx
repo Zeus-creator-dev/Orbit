@@ -2,119 +2,141 @@
 
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { accountSchema } from "@/lib/validations";
+import { Card, StepHeading, Button, Field, TextInput, ErrorNote } from "./ui";
+import type { StepProps } from "./types";
 
-export function Step2Account({ onNext, onBack, step, isActive, isCompleted, data }: any) {
-  const [formData, setFormData] = useState<{ email: string; password: string }>({
-    email: "",
-    password: "",
-  });
-  const [emailError, setEmailError] = useState<string | null>(null);
-  const [passwordError, setPasswordError] = useState<string | null>(null);
+export interface Step2AccountProps extends StepProps {
+  /** Fired for a brand-new user; orchestrator posts to /api/auth/signup. */
+  onRegister: (email: string, password: string) => Promise<void>;
+  /** Fired for a returning user with credentials; posts to /api/auth/signin. */
+  onSignIn: (email: string, password: string) => Promise<void>;
+}
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+/**
+ * Step 2 — Account.
+ *
+ * New users: creates the Supabase Auth account. When GoTrue has email
+ * confirmation enabled, registration returns no session — the confirmation
+ * email is handled entirely by Supabase's auth email hook, never by this app.
+ * Returning users (session exists, e.g. resumed from another tab): sign in
+ * to establish this browser's session.
+ */
+export function Step2Account({
+  onBack,
+  saving,
+  error,
+  authenticated,
+  onRegister,
+  onSignIn,
+}: Step2AccountProps) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [registered, setRegistered] = useState(false);
+
+  const shown = localError || error || null;
+  const canSubmit =
+    email.length > 0 && password.length >= 6 && confirm === password && !saving;
+
+  const submit = async () => {
+    setLocalError(null);
+    if (password.length < 6) {
+      setLocalError("Password must be at least 6 characters.");
+      return;
+    }
+    if (confirm !== password) {
+      setLocalError("Passwords do not match.");
+      return;
+    }
     try {
-      accountSchema.parse(formData);
-      onNext();
-    } catch (error: any) {
-      const issues = error.issues;
-      if (issues && issues.length > 0) {
-        const issue = issues[0];
-        if (issue.path && issue.path[0] === "email") {
-          setEmailError(issue.message);
-        } else if (issue.path && issue.path[0] === "password") {
-          setPasswordError(issue.message);
-        }
+      if (authenticated && email && password) {
+        await onSignIn(email, password);
+        return; // orchestrator advances on success
       }
-      if (error && !error.issues) {
-        setEmailError(error.message || "Invalid input");
-      } else if (error && error.issues && (!error.issues || error.issues.length === 0)) {
-        setEmailError("Invalid input");
-      }
+      await onRegister(email, password);
+      setRegistered(true);
+    } catch (e) {
+      setLocalError(e instanceof Error ? e.message : "Something went wrong. Please try again.");
     }
   };
 
   return (
-    <div className="space-y-3">
-      <div className="prose prose-md max-w-2xl">
-        <h3 className="text-muted-foreground text-xs font-medium mb-1">
-          Create your account
-        </h3>
-        <p className="text-muted-foreground">
-          Enter your email and password to create your Orbit account.
-        </p>
+    <Card>
+      <StepHeading
+        eyebrow="Your account"
+        title="Create your account"
+        description="We'll use this email to verify you and keep your profile secure."
+      />
+
+      {registered ? (
+        <div className="rounded-xl bg-accent border border-primary/40 p-4 text-sm text-foreground">
+          <p className="font-medium">Check your inbox</p>
+          <p className="mt-1 text-muted-foreground leading-relaxed">
+            We sent a confirmation link to <span className="text-foreground">{email}</span>.
+            Open it to activate your account, then come back here to sign in and
+            continue.
+          </p>
+          <button
+            type="button"
+            onClick={submit}
+            disabled={saving}
+            className="mt-3 text-sm font-medium text-foreground underline underline-offset-2 hover:no-underline"
+          >
+            I've confirmed — sign in to continue
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <Field label="Email" htmlFor="onb-email">
+            <TextInput
+              id="onb-email"
+              type="email"
+              autoComplete="email"
+              placeholder="you@school.edu"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </Field>
+          <Field label="Password" htmlFor="onb-password">
+            <TextInput
+              id="onb-password"
+              type="password"
+              autoComplete={authenticated ? "current-password" : "new-password"}
+              placeholder="At least 6 characters"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </Field>
+          <Field label="Confirm password" htmlFor="onb-confirm">
+            <TextInput
+              id="onb-confirm"
+              type="password"
+              autoComplete="new-password"
+              placeholder="Repeat your password"
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+            />
+          </Field>
+        </div>
+      )}
+
+      {shown ? <div className="mt-4"><ErrorNote>{shown}</ErrorNote></div> : null}
+
+      <div className={cn("mt-8 flex items-center justify-between gap-3")}>
+        <Button variant="ghost" type="button" onClick={onBack} disabled={saving}>
+          Back
+        </Button>
+        <Button type="button" onClick={submit} disabled={!canSubmit}>
+          {saving
+            ? "Saving…"
+            : registered
+              ? "Sign in"
+              : authenticated
+                ? "Sign in to continue"
+                : "Register"}
+        </Button>
       </div>
-
-      <form
-        className="mt-6 space-y-4"
-        onSubmit={handleSubmit}
-      >
-        <div>
-          <label className="block text-sm font-medium mb-2">
-            Email address
-          </label>
-          <input
-            type="email"
-            value={formData.email}
-            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-            placeholder="you@university.edu"
-            className={cn(
-              "block w-full rounded-md border px-3 py-2 text-base ring-offset-background transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
-              emailError ? "border-red-500 text-red-600" : ""
-            )}
-            aria-invalid={!!emailError}
-            aria-describedby={emailError ? "email-error" : undefined}
-          />
-          {emailError && (
-            <p className="mt-1 text-xs text-red-600" id="email-error">
-              {emailError}
-            </p>
-          )}
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium mb-2">
-            Password
-          </label>
-          <input
-            type="password"
-            value={formData.password}
-            onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-            placeholder="••••••••"
-            className={cn(
-              "block w-full rounded-md border px-3 py-2 text-base ring-offset-background transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
-              passwordError ? "border-red-500 text-red-600" : ""
-            )}
-            aria-invalid={!!passwordError}
-            aria-describedby={passwordError ? "password-error" : undefined}
-          />
-          {passwordError && (
-            <p className="mt-1 text-xs text-red-600" id="password-error">
-              {passwordError}
-            </p>
-          )}
-        </div>
-
-        <button
-          type="submit"
-          disabled={!(formData.email && formData.password)}
-          className={cn(
-            "w-full py-3 rounded-md transition-colors duration-300",
-            "bg-primary text-background hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-            data?.isValid === false ? "opacity-50 cursor-not-allowed" : ""
-          )}
-          aria-label={formData.email && formData.password ? "Step 2 submitted" : "Enter email and password"}
-        >
-          {isCompleted ? (
-            <svg className="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M1 6l2 2 4-4m5 15a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-          ) : (
-            <span className="text-muted-foreground">Step 2</span>
-          )}
-        </button>
-      </form>
-    </div>
+    </Card>
   );
 }

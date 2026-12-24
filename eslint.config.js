@@ -1,6 +1,7 @@
 const js = require("@eslint/js");
 const ts = require("@typescript-eslint/eslint-plugin");
 const parser = require("@typescript-eslint/parser");
+const globals = require("globals");
 
 module.exports = [
   js.configs.recommended,
@@ -16,15 +17,8 @@ module.exports = [
         },
       },
       globals: {
-        console: "readonly",
-        process: "readonly",
-        __dirname: "readonly",
-        __filename: "readonly",
-        document: "readonly",
-        window: "readonly",
-        navigator: "readonly",
-        localStorage: "readonly",
-        sessionStorage: "readonly",
+        ...globals.browser,
+        ...globals.node,
       },
     },
     plugins: {
@@ -32,7 +26,10 @@ module.exports = [
     },
     rules: {
       ...ts.configs.recommended.rules,
-      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
+      ],
       "@typescript-eslint/no-explicit-any": "warn",
     },
   },
