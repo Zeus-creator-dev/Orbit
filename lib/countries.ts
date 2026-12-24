@@ -48,6 +48,7 @@ export const COUNTRIES: Country[] = [
   { code: "CL", name: "Chile" },
   { code: "CO", name: "Colombia" },
   { code: "ZA", name: "South Africa" },
+  { code: "ZW", name: "Zimbabwe" },
   { code: "EG", name: "Egypt" },
   { code: "NG", name: "Nigeria" },
   { code: "KE", name: "Kenya" },

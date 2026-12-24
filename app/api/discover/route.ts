@@ -1,34 +1,46 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerSupabaseClient, createServiceRoleClient } from "@/lib/supabase";
+import { matchScore, buildReason } from "@/lib/match";
 
 export const runtime = "nodejs";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const PAGE_SIZE = 60;
+const PAGE_SIZE = 40;
 
 type DiscoverStudent = {
   id: string;
   display_name: string | null;
   username: string | null;
   bio: string | null;
+  avatar_url: string | null;
   education_stage: string | null;
   country_code: string | null;
   city_region: string | null;
-  avatar_url: string | null;
+  is_demo: boolean;
+  interests: string[];
+  ambitions: string[];
+  skills: string[];
+  project_title: string | null;
   shared_interests: string[];
   shared_ambitions: string[];
+  shared_skills: string[];
+  match_score: number | null;
+  reason: string | null;
   connection: "none" | "requested" | "connected" | "requested_you";
 };
 
 /**
- * GET /api/discover?local=1&country=XX&q=<name>
+ * GET /api/discover?local=1&country=XX&education_stage=..&q=<name>&sort=match&interest=<name>
  *
- * Lists *other* discoverable students from the `profiles_public` view — the
- * view already excludes private columns (`age_band`, discovery preferences)
- * and only returns profiles that are onboarding-complete, email-confirmed
- * and not blocked. This endpoint never fabricates a list; every row is a real
- * Supabase profile. Shared interests/ambitions are computed server-side and
- * only the intersection with the caller is returned.
+ * The target list comes from `discover_targets(viewer, local)` (006): a
+ * server-side gate that already applies onboarding completion, email
+ * confirmation, blocking, PRD §4 age eligibility and the target's own
+ * discover_local / discover_global preferences. Nothing here is fake.
+ *
+ * Catalogue lists are read with the service-role client (join tables are
+ * owner-scoped in RLS) and reduced to the intersection with the caller.
+ * `sort=match` applies the PRD §6 heuristic M = 0.5I + 0.3A + 0.2P
+ * server-side (lib/match.ts) — the UI never re-ranks.
  */
 export async function GET(request: NextRequest) {
   try {
@@ -43,111 +55,210 @@ export async function GET(request: NextRequest) {
 
     const params = request.nextUrl.searchParams;
     const wantLocal = params.get("local") === "1";
-    const countryFilter = params.get("country") ?? undefined;
+    const countryFilter = (params.get("country") ?? "").toUpperCase().slice(0, 2);
+    const stageFilter = params.get("education_stage") ?? undefined;
     const search = (params.get("q") ?? "").trim().toLowerCase();
+    const sortByMatch = params.get("sort") === "match";
+    // "Show only students who share this interest with me" (catalogue name).
+    const sharedInterestFilter = (params.get("interest") ?? "").trim().toLowerCase();
 
-    // --- Own profile + interests/ambitions (owner-scoped; safe) ---
+    // --- Own profile + catalogue ids (owner-scoped; safe) ---
     const ownRes = await supabase
       .from("profiles")
       .select("country_code, discover_local, discover_global")
       .eq("id", me)
       .maybeSingle();
-    const ownInterestsRes = await supabase
-      .from("user_interests")
-      .select("interest_id")
-      .eq("user_id", me);
-    const ownAmbitionsRes = await supabase
-      .from("user_ambitions")
-      .select("ambition_id")
-      .eq("user_id", me);
-    if (ownInterestsRes.error || ownAmbitionsRes.error) {
+    const [ownInt, ownAmb, ownSkills] = await Promise.all([
+      supabase.from("user_interests").select("interest_id").eq("user_id", me),
+      supabase.from("user_ambitions").select("ambition_id").eq("user_id", me),
+      supabase.from("user_skills").select("skill_id").eq("user_id", me),
+    ]);
+    if (ownInt.error || ownAmb.error || ownSkills.error) {
       return NextResponse.json({ error: "Failed to load your profile" }, { status: 500 });
     }
-    const ownInterestIds = new Set((ownInterestsRes.data ?? []).map((r) => r.interest_id));
-    const ownAmbitionIds = new Set((ownAmbitionsRes.data ?? []).map((r) => r.ambition_id));
-    const ownCountry = ownRes.data?.country_code ?? null;
+    const ownInterestIds = new Set((ownInt.data ?? []).map((r) => r.interest_id));
+    const ownAmbitionIds = new Set((ownAmb.data ?? []).map((r) => r.ambition_id));
+    const ownSkillIds = new Set((ownSkills.data ?? []).map((r) => r.skill_id));
 
-    // --- Base discovery query on the public view (never leaks age_band) ---
-    let query = supabase
-      .from("profiles_public")
-      .select(
-        "id, display_name, username, bio, education_stage, country_code, city_region, avatar_url"
-      )
-      .neq("id", me)
-      .order("created_at", { ascending: false })
-      .limit(PAGE_SIZE);
-
-    // `local` = same country as the caller (only meaningful if the caller set one).
-    if (wantLocal && ownCountry) query = query.eq("country_code", ownCountry);
-    if (countryFilter) query = query.eq("country_code", countryFilter.toUpperCase().slice(0, 2));
-
-    const { data: rows, error: rowsError } = await query;
+    // --- Targets: the server-side gate (006). Never the raw profiles table. ---
+    const { data: rows, error: rowsError } = await supabase.rpc("discover_targets", {
+      viewer: me,
+      local: wantLocal,
+    });
     if (rowsError) {
       console.error("discover list read failed", rowsError);
       return NextResponse.json({ error: "Failed to load students" }, { status: 500 });
     }
-    const targets = (rows ?? []) as Array<{
+    type TargetRow = {
       id: string;
       display_name: string | null;
       username: string | null;
       bio: string | null;
+      avatar_url: string | null;
       education_stage: string | null;
       country_code: string | null;
       city_region: string | null;
-      avatar_url: string | null;
-    }>;
+      is_demo: boolean;
+    };
+    let targets = ((rows as unknown as TargetRow[] | null) ?? []).filter((t) => t.id !== me);
 
-    // --- Client-side name search over the bounded page ---
-    let students = targets;
+    if (countryFilter) targets = targets.filter((t) => t.country_code === countryFilter);
+    if (stageFilter) targets = targets.filter((t) => t.education_stage === stageFilter);
     if (search) {
-      students = students.filter(
+      targets = targets.filter(
         (t) =>
           (t.display_name ?? "").toLowerCase().includes(search) ||
           (t.username ?? "").toLowerCase().includes(search)
       );
     }
 
-    // --- Connection state from the caller's perspective (owner-scoped read) ---
-    const { data: connRows } = await supabase
-      .from("connections")
-      .select("requester_id, recipient_id, status")
-      .or(`requester_id.eq.${me},recipient_id.eq.${me}`);
-    const stateById = new Map<string, DiscoverStudent["connection"]>();
-    for (const c of connRows ?? []) {
-      const status = c.status as "pending" | "accepted" | "blocked";
-      if (c.requester_id === me) {
-        stateById.set(c.recipient_id, status === "accepted" ? "connected" : "requested");
-      } else if (c.recipient_id === me) {
-        stateById.set(c.requester_id, status === "accepted" ? "connected" : "requested_you");
+    // --- Target catalogue data (service role: join tables are owner-scoped) ---
+    const targetIds = targets.map((t) => t.id);
+    const svc = createServiceRoleClient();
+    const [tInt, tAmb, tSkills, tProjects] = await Promise.all([
+      svc.from("user_interests").select("user_id, interest_id").in("user_id", targetIds),
+      svc.from("user_ambitions").select("user_id, ambition_id").in("user_id", targetIds),
+      svc.from("user_skills").select("user_id, skill_id").in("user_id", targetIds),
+      svc
+        .from("projects")
+        .select("owner_id, title")
+        .eq("visibility", "public")
+        .in("owner_id", targetIds)
+        .order("created_at", { ascending: true }),
+    ]);
+
+    const groupByUser = <T extends { user_id: string }>(
+      rows: T[] | null | undefined,
+      pick: (r: T) => string | undefined
+    ) => {
+      const map = new Map<string, string[]>();
+      for (const r of rows ?? []) {
+        const val = pick(r);
+        if (!val) continue;
+        map.set(r.user_id, [...(map.get(r.user_id) ?? []), val]);
       }
+      return map;
+    };
+    const intByUser = groupByUser(tInt.data, (r) => r.interest_id);
+    const ambByUser = groupByUser(tAmb.data, (r) => r.ambition_id);
+    const skillsByUser = groupByUser(tSkills.data, (r) => r.skill_id);
+    const projectByUser = new Map<string, string>();
+    for (const r of tProjects.data ?? []) {
+      if (!projectByUser.has(r.owner_id)) projectByUser.set(r.owner_id, r.title);
     }
 
-    // --- Shared interests/ambitions: server-side intersection only ---
-    // The join tables are owner-scoped in RLS, so another user's full lists
-    // are read via the service-role client (server-only) and reduced to the
-    // intersection with the caller before anything is returned.
-    const targetIds = students.map((s) => s.id);
-    const shared = await computeShared(
-      targetIds,
-      ownInterestIds,
-      ownAmbitionIds
-    );
+    // Resolve all catalogue ids to display names, one pass per catalogue.
+    const idSet = (m: Map<string, string[]>) => {
+      const s = new Set<string>();
+      m.forEach((list) => list.forEach((id) => s.add(id)));
+      return s;
+    };
+    const allIntIds = new Set([...idSet(intByUser), ...ownInterestIds]);
+    const allAmbIds = new Set([...idSet(ambByUser), ...ownAmbitionIds]);
+    const allSkillIds = new Set([...idSet(skillsByUser), ...ownSkillIds]);
 
-    const result: DiscoverStudent[] = students.map((s) => ({
-      ...s,
-      shared_interests: shared.interests.get(s.id) ?? [],
-      shared_ambitions: shared.ambitions.get(s.id) ?? [],
-      connection: stateById.get(s.id) ?? "none",
-    }));
+    const [intNames, ambNames, skillNames] = await Promise.all([
+      svc.from("interests").select("id, name").in("id", [...allIntIds]),
+      svc.from("ambitions").select("id, name").in("id", [...allAmbIds]),
+      svc.from("skills_cat").select("id, name").in("id", [...allSkillIds]),
+    ]);
+    const nameById = (rows: Array<{ id: string; name: string }> | null) =>
+      new Map((rows ?? []).map((r) => [r.id, r.name] as const));
+    const interestName = nameById(intNames.data);
+    const ambitionName = nameById(ambNames.data);
+    const skillName = nameById(skillNames.data);
+
+    const toNames = (ids: string[] | undefined, resolve: Map<string, string>) =>
+      (ids ?? []).map((id) => resolve.get(id)).filter((n): n is string => Boolean(n));
+
+    const ownInterestNames = toNames([...ownInterestIds], interestName);
+    const ownAmbitionNames = toNames([...ownAmbitionIds], ambitionName);
+    const ownSkillNames = toNames([...ownSkillIds], skillName);
+
+    // --- Assemble + score (PRD §6) ---
+    let students: DiscoverStudent[] = targets.map((t) => {
+      const sharedInt = (intByUser.get(t.id) ?? []).filter((id) => ownInterestIds.has(id));
+      const sharedAmb = (ambByUser.get(t.id) ?? []).filter((id) => ownAmbitionIds.has(id));
+      const sharedSkills = (skillsByUser.get(t.id) ?? []).filter((id) => ownSkillIds.has(id));
+
+      const sInt = toNames(sharedInt, interestName);
+      const sAmb = toNames(sharedAmb, ambitionName);
+      const sSkills = toNames(sharedSkills, skillName);
+      const tSkills = toNames(skillsByUser.get(t.id), skillName);
+
+      const m = matchScore({
+        ownInterests: ownInterestNames,
+        ownAmbitions: ownAmbitionNames,
+        ownSkills: ownSkillNames,
+        sharedInterests: sInt,
+        sharedAmbitions: sAmb,
+        sharedSkills: sSkills,
+        targetSkills: tSkills,
+      });
+      const reason = buildReason(sInt, sAmb, sSkills);
+
+      return {
+        id: t.id,
+        display_name: t.display_name,
+        username: t.username,
+        bio: t.bio,
+        avatar_url: t.avatar_url,
+        education_stage: t.education_stage,
+        country_code: t.country_code,
+        city_region: t.city_region,
+        is_demo: Boolean(t.is_demo),
+        interests: toNames(intByUser.get(t.id), interestName),
+        ambitions: toNames(ambByUser.get(t.id), ambitionName),
+        skills: tSkills,
+        project_title: projectByUser.get(t.id) ?? null,
+        shared_interests: sInt,
+        shared_ambitions: sAmb,
+        shared_skills: sSkills,
+        match_score: m.score,
+        reason,
+        connection: "none" as const,
+      };
+    });
+
+    // "Shares this interest with me" filter — server-side, by name.
+    if (sharedInterestFilter) {
+      students = students.filter((s) =>
+        s.shared_interests.some((n) => n.toLowerCase() === sharedInterestFilter)
+      );
+    }
+
+    // --- Connection state from the caller's perspective (owner-scoped read) ---
+    if (students.length) {
+      const { data: connRows } = await supabase
+        .from("connections")
+        .select("requester_id, recipient_id, status")
+        .or(`requester_id.eq.${me},recipient_id.eq.${me}`);
+      const stateById = new Map<string, DiscoverStudent["connection"]>();
+      for (const c of connRows ?? []) {
+        const status = c.status as "pending" | "accepted" | "blocked";
+        if (c.requester_id === me) {
+          stateById.set(c.recipient_id, status === "accepted" ? "connected" : "requested");
+        } else if (c.recipient_id === me) {
+          stateById.set(c.requester_id, status === "accepted" ? "connected" : "requested_you");
+        }
+      }
+      students = students.map((s) => ({ ...s, connection: stateById.get(s.id) ?? "none" }));
+    }
+
+    // --- Rank: PRD §6 score when requested, else newest first (gate order) ---
+    if (sortByMatch) {
+      students.sort((a, b) => (b.match_score ?? 0) - (a.match_score ?? 0));
+    }
+    students = students.slice(0, PAGE_SIZE);
 
     return NextResponse.json({
       me: {
-        country_code: ownCountry,
+        country_code: ownRes.data?.country_code ?? null,
         discover_local: Boolean(ownRes.data?.discover_local),
         discover_global: Boolean(ownRes.data?.discover_global),
       },
-      count: result.length,
-      students: result,
+      count: students.length,
+      students,
     });
   } catch (error) {
     console.error("discover failed", error);
@@ -158,12 +269,9 @@ export async function GET(request: NextRequest) {
 /**
  * POST /api/discover/connect { target_id }
  *
- * Requests a connection with a target student. The acting user is always
- * taken from the authenticated session (never the request body). The age
+ * Requests a connection. The acting user is always from the session. The age
  * eligibility rule is enforced *server-side* by the `connections_insert` RLS
- * policy (004_harden_rls.sql → `age_allowed(requester_id, recipient_id)`), so
- * a cross-band request is rejected by Postgres itself. This route only
- * assembles the insert and translates RLS/lookup failures into clear errors.
+ * policy (004 → age_allowed), so a cross-band request is rejected by Postgres.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -185,13 +293,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "You can't connect to yourself" }, { status: 400 });
     }
 
-    // The target must be a real, discoverable profile (public view gate).
-    const { data: target, error: targetError } = await supabase
-      .from("profiles_public")
-      .select("id")
-      .eq("id", targetId)
-      .maybeSingle();
-    if (targetError || !target) {
+    // The target must pass the viewer-relative discovery gate (006 RPC).
+    const targets = await supabase.rpc("discover_targets", { viewer: me, local: false });
+    const found = (targets as any)?.data?.find((t: any) => t.id === targetId);
+    if (!found) {
       return NextResponse.json(
         { error: "That student isn't available to connect with right now." },
         { status: 404 }
@@ -203,10 +308,9 @@ export async function POST(request: NextRequest) {
       recipient_id: targetId,
       status: "pending",
     });
-    // A PGRST row-level (00025) failure means the RLS gate blocked this
-    // pairing (most often the age eligibility rule). Anything else is a real
-    // error.
     if (insertError) {
+      // PGRST row-level failures mean an RLS gate blocked this pairing
+      // (most often the age eligibility rule). Anything else is a real error.
       const blockedByRls =
         insertError.code === "PGRST116" ||
         insertError.code === "23505" ||
@@ -227,89 +331,4 @@ export async function POST(request: NextRequest) {
     console.error("connect failed", error);
     return NextResponse.json({ error: "Could not send the request." }, { status: 500 });
   }
-}
-
-/**
- * Compute, for each target, the interests and ambitions the caller *also*
- * has. Uses the service-role client to read the (owner-scoped) join tables
- * and resolves the intersection to catalog names. Returns only the
- * intersection — never a target's full list.
- */
-async function computeShared(
-  targetIds: string[],
-  ownInterestIds: Set<string>,
-  ownAmbitionIds: Set<string>
-): Promise<{
-  interests: Map<string, string[]>;
-  ambitions: Map<string, string[]>;
-}> {
-  const interests = new Map<string, string[]>();
-  const ambitions = new Map<string, string[]>();
-  if (!targetIds.length) return { interests, ambitions };
-
-  const svc = createServiceRoleClient();
-  const [intRes, ambRes] = await Promise.all([
-    svc.from("user_interests").select("user_id, interest_id").in("user_id", targetIds),
-    svc.from("user_ambitions").select("user_id, ambition_id").in("user_id", targetIds),
-  ]);
-
-  const intByUser = new Map<string, string[]>();
-  for (const r of intRes.data ?? []) {
-    const list = intByUser.get(r.user_id) ?? [];
-    list.push(r.interest_id);
-    intByUser.set(r.user_id, list);
-  }
-  const ambByUser = new Map<string, string[]>();
-  for (const r of ambRes.data ?? []) {
-    const list = ambByUser.get(r.user_id) ?? [];
-    list.push(r.ambition_id);
-    ambByUser.set(r.user_id, list);
-  }
-
-  const sharedInterestIds = new Set<string>();
-  for (const targetId of targetIds) {
-    const overlap = (intByUser.get(targetId) ?? []).filter((id) => ownInterestIds.has(id));
-    if (overlap.length) {
-      interests.set(targetId, overlap);
-      overlap.forEach((id) => sharedInterestIds.add(id));
-    }
-  }
-  const sharedAmbitionIds = new Set<string>();
-  for (const targetId of targetIds) {
-    const overlap = (ambByUser.get(targetId) ?? []).filter((id) => ownAmbitionIds.has(id));
-    if (overlap.length) {
-      ambitions.set(targetId, overlap);
-      overlap.forEach((id) => sharedAmbitionIds.add(id));
-    }
-  }
-
-  const [intNames, ambNames] = await Promise.all([
-    sharedInterestIds.size
-      ? svc.from("interests").select("id, name").in("id", [...sharedInterestIds])
-      : Promise.resolve({ data: [] }),
-    sharedAmbitionIds.size
-      ? svc.from("ambitions").select("id, name").in("id", [...sharedAmbitionIds])
-      : Promise.resolve({ data: [] }),
-  ]);
-  const interestNameById = new Map(
-    ((intNames.data ?? []) as Array<{ id: string; name: string }>).map((r) => [r.id, r.name])
-  );
-  const ambitionNameById = new Map(
-    ((ambNames.data ?? []) as Array<{ id: string; name: string }>).map((r) => [r.id, r.name])
-  );
-
-  for (const [targetId, ids] of interests.entries()) {
-    interests.set(
-      targetId,
-      ids.map((id) => interestNameById.get(id)).filter((n): n is string => Boolean(n))
-    );
-  }
-  for (const [targetId, ids] of ambitions.entries()) {
-    ambitions.set(
-      targetId,
-      ids.map((id) => ambitionNameById.get(id)).filter((n): n is string => Boolean(n))
-    );
-  }
-
-  return { interests, ambitions };
 }

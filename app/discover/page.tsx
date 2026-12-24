@@ -1,56 +1,84 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MapPin, Search, Users } from "lucide-react";
-import { Card, StepHeading, Button, TextInput, ErrorNote } from "@/app/onboarding/components/ui";
-import { cn, truncateWords } from "@/lib/utils";
+import {
+  Compass,
+  Globe2,
+  MapPin,
+  MessageCircle,
+  Search,
+  Users,
+} from "lucide-react";
+import {
+  Button,
+  ErrorNote,
+  InfoNote,
+  Select,
+  TextInput,
+  BrandMark,
+} from "@/app/onboarding/components/ui";
+import { cn } from "@/lib/utils";
+import { COUNTRIES } from "@/lib/countries";
+import { ProfileCard, type DiscoverStudent } from "./components/ProfileCard";
 
-type DiscoverStudent = {
+type Tab = "orbit" | "around" | "elsewhere" | "circles";
+
+const TABS: Array<{ id: Tab; label: string; icon: typeof Users }> = [
+  { id: "orbit", label: "Find Your Orbit", icon: Compass },
+  { id: "around", label: "Around Me", icon: MapPin },
+  { id: "elsewhere", label: "Elsewhere", icon: Globe2 },
+  { id: "circles", label: "Circles", icon: MessageCircle },
+];
+
+interface Circle {
   id: string;
-  display_name: string | null;
-  username: string | null;
-  bio: string | null;
-  education_stage: string | null;
-  country_code: string | null;
-  city_region: string | null;
-  shared_interests: string[];
-  shared_ambitions: string[];
-  connection: "none" | "requested" | "connected" | "requested_you";
-};
-
-type Scope = "all" | "local";
-
-const EDU_LABEL: Record<string, string> = {
-  high_school: "High school",
-  university: "University",
-  other: "Not studying",
-};
+  topic: string;
+  description: string | null;
+  member_limit: number;
+  age_eligibility: string | null;
+  is_demo: boolean;
+  conversation_prompts: string[];
+  member_count: number;
+  is_full: boolean;
+  joined: boolean;
+  eligible_for_you: boolean;
+}
 
 /**
- * The "Elsewhere" destination after onboarding.
- *
- * This is a real discovery surface, not a placeholder: it lists *other*
- * discoverable students returned by `GET /api/discover` (backed by the
- * `profiles_public` view, which never exposes private columns such as the
- * age band). You can narrow by "near me" vs. "everywhere", search by name,
- * see which interests/ambitions you share with each person, and send a
- * connection request (or accept one). The age-eligibility rule that decides
- * who you may connect with is enforced server-side by Postgres RLS, so the
- * UI showing a button is not what makes it work.
+ * The Discover hub — first destination after onboarding (PRD §4). Four ways
+ * in: Find Your Orbit (PRD §6 ranking), Around Me (opt-in broad area, §6),
+ * Elsewhere (global, §6–§7) and Connection Circles (§9). Every list is real
+ * data from the server, already gated by RLS (age eligibility, blocking,
+ * discoverability, visibility). This page never re-scores or re-filters by
+ * anything it cannot see — ranking and gating happen in /api/discover.
  */
 export default function DiscoverPage() {
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState<Tab>("orbit");
+  const [error, setError] = useState<string | null>(null);
 
   const [students, setStudents] = useState<DiscoverStudent[]>([]);
-  const [scope, setScope] = useState<Scope>("all");
-  const [query, setQuery] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<Set<string>>(new Set());
 
-  // Entry gate: must be authenticated AND have finished onboarding.
+  // Filters (Find Your Orbit) — all sent to the server; nothing local.
+  const [query, setQuery] = useState("");
+  const [draft, setDraft] = useState("");
+  const [interestFilter, setInterestFilter] = useState("");
+  const [stageFilter, setStageFilter] = useState("");
+  const [countryFilter, setCountryFilter] = useState("");
+
+  // The caller's own interests, for the interest filter chips.
+  const [ownInterests, setOwnInterests] = useState<string[]>([]);
+
+  // Circles.
+  const [circles, setCircles] = useState<Circle[]>([]);
+  const [circlesLoading, setCirclesLoading] = useState(false);
+  const [circleBusy, setCircleBusy] = useState<Set<string>>(new Set());
+
+  // Entry gate: authenticated AND onboarding complete (unchanged contract).
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -79,17 +107,30 @@ export default function DiscoverPage() {
     };
   }, [router]);
 
-  // Load the discoverable students whenever the scope or search changes.
-  const reload = useCallback(async (q: string, s: Scope) => {
+  // Own interests for the filter chips (owner-scoped review data).
+  useEffect(() => {
+    if (!ready) return;
+    fetch("/api/onboarding/review", { cache: "no-store" })
+      .then(async (r) => (r.ok ? ((await r.json()) as { interests?: string[] }) : {}))
+      .then((j) => setOwnInterests(j.interests ?? []))
+      .catch(() => setOwnInterests([]));
+  }, [ready]);
+
+  // Load students whenever the tab or any filter changes.
+  const loadStudents = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const params = new URLSearchParams();
-      if (s === "local") params.set("local", "1");
-      const trimmed = q.trim();
-      if (trimmed) params.set("q", trimmed);
+      if (tab === "around") params.set("local", "1");
+      if (tab === "orbit") params.set("sort", "match");
+      const q = query.trim();
+      if (q) params.set("q", q);
+      if (interestFilter) params.set("interest", interestFilter);
+      if (stageFilter) params.set("education_stage", stageFilter);
+      if (countryFilter) params.set("country", countryFilter);
       const res = await fetch(`/api/discover?${params.toString()}`, { cache: "no-store" });
-      if (!res.ok) throw new Error(await (res.json().then((j) => j.error ?? "Request failed").catch(() => "Request failed")));
+      if (!res.ok) throw new Error(await res.json().then((j) => j.error ?? "Request failed").catch(() => "Request failed"));
       const json = (await res.json()) as { students: DiscoverStudent[] };
       setStudents(json.students ?? []);
     } catch (e) {
@@ -97,62 +138,95 @@ export default function DiscoverPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [tab, query, interestFilter, stageFilter, countryFilter]);
 
   useEffect(() => {
-    if (!ready) return;
-    reload(query, scope);
-  }, [ready, query, scope, reload]);
+    if (!ready || tab === "circles") return;
+    loadStudents();
+  }, [ready, tab, loadStudents]);
 
   // Debounce the search box into `query`.
-  const [draft, setDraft] = useState("");
   useEffect(() => {
     const t = setTimeout(() => setQuery(draft), 250);
     return () => clearTimeout(t);
   }, [draft]);
 
-  const act = async (
-    method: "connect" | "accept",
-    targetId: string
-  ) => {
-    setPending((prev) => {
-      const next = new Set(prev);
-      next.add(targetId);
-      return next;
-    });
+  // Load circles when that tab opens.
+  useEffect(() => {
+    if (!ready || tab !== "circles") return;
+    setCirclesLoading(true);
+    fetch("/api/circles", { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(await res.json().then((j) => j.error ?? "Request failed").catch(() => "Request failed"));
+        const json = (await res.json()) as { circles: Circle[] };
+        setCircles(json.circles ?? []);
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : "Failed to load circles."))
+      .finally(() => setCirclesLoading(false));
+  }, [ready, tab]);
+
+  const act = useCallback(
+    async (method: "connect" | "accept", targetId: string) => {
+      setPending((prev) => new Set(prev).add(targetId));
+      setError(null);
+      try {
+        const url = method === "connect" ? "/api/discover" : "/api/discover/accept";
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ target_id: targetId }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json.error ?? "Could not update the connection.");
+        await loadStudents();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Could not update the connection.");
+      } finally {
+        setPending((prev) => {
+          const next = new Set(prev);
+          next.delete(targetId);
+          return next;
+        });
+      }
+    },
+    [loadStudents]
+  );
+
+  const joinCircle = useCallback(async (circleId: string) => {
+    setCircleBusy((prev) => new Set(prev).add(circleId));
     setError(null);
     try {
-      // connect → POST /api/discover ; accept → POST /api/discover/accept
-      const url = method === "connect" ? "/api/discover" : "/api/discover/accept";
-      const res = await fetch(url, {
+      const res = await fetch("/api/circles", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ target_id: targetId }),
+        body: JSON.stringify({ circle_id: circleId }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error ?? "Could not update the connection.");
-      // Refresh the list so the connection state reflects the change.
-      await reload(query, scope);
+      if (!res.ok) throw new Error(json.error ?? "Could not join the circle.");
+      setCircles((prev) =>
+        prev.map((c) =>
+          c.id === circleId ? { ...c, joined: true, member_count: c.member_count + 1 } : c
+        )
+      );
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not update the connection.");
+      setError(e instanceof Error ? e.message : "Could not join the circle.");
     } finally {
-      setPending((prev) => {
+      setCircleBusy((prev) => {
         const next = new Set(prev);
-        next.delete(targetId);
+        next.delete(circleId);
         return next;
       });
     }
-  };
+  }, []);
 
   const signOut = async () => {
     await fetch("/api/auth/signout", { method: "POST" });
     router.replace("/");
   };
 
-  const hasFilters = scope === "local" || query.trim() !== "";
-  const filteredCount = useMemo(() => students.length, [students]);
+  const activeFilters = interestFilter !== "" || stageFilter !== "" || countryFilter !== "";
 
-  if (!ready || loading && students.length === 0) {
+  if (!ready || (loading && students.length === 0 && tab !== "circles")) {
     return (
       <div className="w-full max-w-2xl mx-auto py-16 px-4">
         <p className="text-sm text-muted-foreground text-center">Loading Orbit…</p>
@@ -161,198 +235,280 @@ export default function DiscoverPage() {
   }
 
   return (
-    <div className="w-full max-w-2xl mx-auto py-8 px-4">
-      <Card>
-        <StepHeading
-          eyebrow="Elsewhere starts here"
-          title="Students to discover"
-          description="Real students who have completed onboarding and are discoverable. Age and location stay private — only broad location and your shared interests are shown."
-        />
+    <div className="w-full max-w-2xl mx-auto py-6 sm:py-10 px-4">
+      {/* Top nav: brand + sign out. Tabs below keep the page on one column. */}
+      <div className="mb-4 flex items-center justify-between">
+        <BrandMark />
+        <div className="flex items-center gap-2">
+          <a href="/onboarding" className="rounded-full px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
+            Review profile
+          </a>
+          <Button variant="ghost" type="button" onClick={signOut} className="h-8 px-3 text-xs border border-transparent hover:bg-muted">
+            Sign out
+          </Button>
+        </div>
+      </div>
 
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
-            <Search
-              className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
-              aria-hidden="true"
-            />
-            <TextInput
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder="Search by name…"
-              className="pl-10"
-              aria-label="Search students by name"
-            />
-          </div>
-          <div className="flex gap-1.5">
-            <ScopeButton active={scope === "all"} onClick={() => setScope("all")}>
-              <Users className="w-3.5 h-3.5" aria-hidden="true" /> Everywhere
-            </ScopeButton>
-            <ScopeButton active={scope === "local"} onClick={() => setScope("local")}>
-              <MapPin className="w-3.5 h-3.5" aria-hidden="true" /> Near me
-            </ScopeButton>
-          </div>
+      <div className="rounded-3xl border border-border bg-card p-5 sm:p-7 shadow-[0_1px_2px_rgba(36,41,35,0.04),0_8px_24px_-12px_rgba(36,41,35,0.12)]">
+        {/* Welcome intro */}
+        <header className="mb-5">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
+            Your orbit, {tab === "orbit" ? "matched" : tab === "around" ? "near you" : tab === "elsewhere" ? "worldwide" : "in circles"}
+          </h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+            Real students who are discoverable, with the age and privacy rules already applied
+            on the server. Pick a lens, or filter what you see.
+          </p>
+        </header>
+
+        {/* Tabs: horizontal chips on mobile, same component everywhere. */}
+        <div className="mb-5 flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1" role="tablist" aria-label="Discovery views">
+          {TABS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 h-9 text-xs font-medium transition-colors",
+                tab === id
+                  ? "bg-foreground text-background border-foreground"
+                  : "bg-background text-foreground border-border hover:bg-muted"
+              )}
+            >
+              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+              {label}
+            </button>
+          ))}
         </div>
 
-        {error ? <div className="mb-4"><ErrorNote>{error}</ErrorNote></div> : null}
-
-        {students.length === 0 ? (
-          <div className="text-center py-10">
-            <Users className="w-8 h-8 mx-auto text-muted-foreground mb-3" aria-hidden="true" />
-            <p className="text-sm font-medium text-foreground">
-              {hasFilters ? "No students match these filters yet." : "No discoverable students yet."}
-            </p>
-            <p className="text-xs text-muted-foreground mt-1">
-              {hasFilters
-                ? "Try a different search or switch to “Everywhere”."
-                : "Check back soon as more students finish onboarding."}
-            </p>
+        {error ? (
+          <div className="mb-4">
+            <ErrorNote>{error}</ErrorNote>
           </div>
-        ) : (
-          <div className="space-y-3">
-            <p className="text-xs text-muted-foreground">
-              {filteredCount} student{filteredCount === 1 ? "" : "s"}
-            </p>
-            {students.map((s) => (
-              <StudentCard
-                key={s.id}
-                student={s}
-                busy={pending.has(s.id)}
-                onConnect={() => act("connect", s.id)}
-                onAccept={() => act("accept", s.id)}
+        ) : null}
+
+        {tab !== "circles" ? (
+          <>
+            {/* Search + context filters */}
+            <div className="mb-4 flex flex-col gap-3">
+              <div className="relative">
+                <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" aria-hidden="true" />
+                <TextInput
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  placeholder="Search by name…"
+                  className="pl-10 h-10"
+                  aria-label="Search students by name"
+                />
+              </div>
+
+              {tab === "orbit" ? (
+                <div className="flex flex-col gap-2.5 sm:flex-row">
+                  <Select value={interestFilter} onChange={(e) => setInterestFilter(e.target.value)} className="w-full sm:w-44" aria-label="Shared interest filter">
+                    <option value="">Any shared interest</option>
+                    {ownInterests.map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </Select>
+                  <Select value={stageFilter} onChange={(e) => setStageFilter(e.target.value)} className="w-full sm:w-40" aria-label="Education stage filter">
+                    <option value="">Any stage</option>
+                    <option value="high_school">High school</option>
+                    <option value="university">University</option>
+                    <option value="other">Not studying</option>
+                  </Select>
+                  <Select value={countryFilter} onChange={(e) => setCountryFilter(e.target.value)} className="w-full sm:flex-1" aria-label="Country filter">
+                    <option value="">Every country</option>
+                    {COUNTRIES.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              ) : null}
+
+              {tab === "around" ? (
+                <InfoNote icon="lock">
+                  Around Me uses your broad country only — never GPS or precise
+                  location. If you switched local discovery off during onboarding, this
+                  list stays empty on purpose.
+                </InfoNote>
+              ) : null}
+            </div>
+
+            {students.length === 0 ? (
+              <EmptyState
+                hasFilters={tab === "orbit" ? activeFilters || query.trim() !== "" : query.trim() !== ""}
+                tab={tab}
               />
-            ))}
+            ) : (
+              <div className="space-y-3">
+                <p className="text-xs text-muted-foreground">
+                  {students.length} student{students.length === 1 ? "" : "s"}
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {students.map((s) => (
+                    <ProfileCard
+                      key={s.id}
+                      student={s}
+                      busy={pending.has(s.id)}
+                      onConnect={() => act("connect", s.id)}
+                      onAccept={() => act("accept", s.id)}
+                      showMatch={tab === "orbit"}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        ) : (
+          /* Circles tab (PRD §9, CIR-01) */
+          <div className="space-y-3">
+            {circlesLoading ? (
+              <p className="text-sm text-muted-foreground text-center py-8">Loading circles…</p>
+            ) : circles.length === 0 ? (
+              <EmptyState hasFilters={false} tab="circles" />
+            ) : (
+              circles.map((c) => (
+                <div key={c.id} className="rounded-2xl border border-border bg-background p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-foreground">{c.topic}</p>
+                      {c.description ? (
+                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{c.description}</p>
+                      ) : null}
+                      {c.conversation_prompts.length ? (
+                        <p className="mt-2 text-xs text-foreground/80 italic">
+                          “{c.conversation_prompts[0]}”
+                        </p>
+                      ) : null}
+                    </div>
+                    <CircleAction
+                      circle={c}
+                      busy={circleBusy.has(c.id)}
+                      onJoin={() => joinCircle(c.id)}
+                    />
+                  </div>
+                  <div className="mt-2 flex items-center gap-2 text-[11px] text-muted-foreground">
+                    <span>
+                      {c.member_count}/{c.member_limit} members
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      {c.age_eligibility === "under_18"
+                        ? "For students under 18"
+                        : c.age_eligibility === "adults_only"
+                          ? "For students 18+"
+                          : "All ages"}
+                    </span>
+                  </div>
+                </div>
+              ))
+            )}
+            <InfoNote icon="shield">
+              Circles are small interest-led groups. Joining respects the age
+              eligibility of each circle, checked on the server. Circle
+              conversations come in a later release.
+            </InfoNote>
           </div>
         )}
 
         <div className="mt-8 flex items-center justify-between gap-3 border-t border-border pt-5">
           <a
             href="/onboarding"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground hover:text-primary"
+            className="text-sm font-medium text-foreground hover:text-primary"
           >
             Review your profile
           </a>
-          <Button variant="ghost" type="button" onClick={signOut} className="border border-transparent hover:bg-muted">
-            Sign out
-          </Button>
+          <p className="text-xs text-muted-foreground">Age &amp; privacy rules enforced on the server</p>
         </div>
-      </Card>
+      </div>
     </div>
   );
 }
 
-function ScopeButton({
-  active,
-  onClick,
-  children,
+function CircleAction({
+  circle,
+  busy,
+  onJoin,
 }: {
-  active: boolean;
-  onClick: () => void;
-  children: ReactNode;
+  circle: Circle;
+  busy: boolean;
+  onJoin: () => void;
 }) {
+  if (circle.joined) {
+    return (
+      <Button variant="secondary" type="button" disabled className="h-8 px-4 text-xs">
+        Joined
+      </Button>
+    );
+  }
+  if (circle.is_full) {
+    return (
+      <Button variant="secondary" type="button" disabled className="h-8 px-4 text-xs">
+        Full
+      </Button>
+    );
+  }
+  if (!circle.eligible_for_you) {
+    return (
+      <Button
+        variant="secondary"
+        type="button"
+        disabled
+        className="h-8 px-4 text-xs"
+        aria-label="You are not eligible to join this circle yet"
+      >
+        {circle.age_eligibility === "under_18" ? "For under-18s" : "For 18+"}
+      </Button>
+    );
+  }
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={cn(
-        "inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-xs font-medium transition-colors border",
-        active
-          ? "bg-primary text-background border-primary"
-          : "bg-background text-foreground border-border hover:bg-muted"
-      )}
-    >
-      {children}
-    </button>
+    <Button type="button" onClick={onJoin} disabled={busy} className="h-8 px-4 text-xs">
+      {busy ? "Joining…" : "Join"}
+    </Button>
   );
 }
 
-function StudentCard({
-  student,
-  busy,
-  onConnect,
-  onAccept,
+function EmptyState({
+  hasFilters,
+  tab,
 }: {
-  student: DiscoverStudent;
-  busy: boolean;
-  onConnect: () => void;
-  onAccept: () => void;
+  hasFilters: boolean;
+  tab: Tab;
 }) {
-  const shared = [
-    ...student.shared_interests.map((n) => `interest · ${n}`),
-    ...student.shared_ambitions.map((n) => `ambition · ${n}`),
-  ].slice(0, 4);
-
-  const location =
-    [student.city_region, student.country_code]
-      .filter(Boolean)
-      .join(", ") || null;
-
-  const primaryAction = (() => {
-    switch (student.connection) {
-      case "none":
-        return (
-          <Button type="button" onClick={onConnect} disabled={busy}>
-            {busy ? "Sending…" : "Connect"}
-          </Button>
-        );
-      case "requested":
-        return (
-          <Button type="button" variant="secondary" disabled>
-            Request sent
-          </Button>
-        );
-      case "connected":
-        return (
-          <Button type="button" variant="secondary" disabled>
-            Connected
-          </Button>
-        );
-      case "requested_you":
-        return (
-          <Button type="button" onClick={onAccept} disabled={busy}>
-            {busy ? "Accepting…" : "Accept request"}
-          </Button>
-        );
-    }
-  })();
+  const copy =
+    tab === "orbit"
+      ? {
+          title: "No matches yet",
+          note: hasFilters
+            ? "Nothing fits these filters. Try widening them, or clear the interest filter."
+            : "No one in your age group shares your interests yet. Check back as more students join.",
+        }
+      : tab === "around"
+        ? {
+            title: "No one near you yet",
+            note: "Local discovery is opt-in on both sides. When more students near you join and allow local discovery, they'll appear here.",
+          }
+        : tab === "elsewhere"
+          ? {
+              title: "No discoverable students yet",
+              note: "Students appear here once they finish onboarding, confirm their email and allow global discovery.",
+            }
+          : {
+              title: "No circles yet",
+              note: "Connection circles are being seeded. Check back soon.",
+            };
 
   return (
-    <div className="rounded-xl border border-border bg-background p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-foreground truncate">
-            {student.display_name || student.username || "Student"}
-            {student.username ? <span className="text-muted-foreground font-normal"> @{student.username}</span> : null}
-          </p>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            {student.education_stage ? <span>{EDU_LABEL[student.education_stage]}</span> : null}
-            {location ? (
-              <span className="inline-flex items-center gap-1">
-                <MapPin className="w-3 h-3" aria-hidden="true" />
-                {location}
-              </span>
-            ) : null}
-          </div>
-        </div>
-        {primaryAction}
-      </div>
-
-      {student.bio ? (
-        <p className="mt-2 text-sm text-foreground/90">{truncateWords(student.bio, 20)}</p>
-      ) : null}
-
-      {shared.length ? (
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {shared.map((label) => (
-            <span
-              key={label}
-              className="inline-flex items-center rounded-full bg-accent border border-border px-2.5 py-0.5 text-[11px] text-foreground"
-            >
-              {label}
-            </span>
-          ))}
-        </div>
-      ) : null}
+    <div className="text-center py-10">
+      <Users className="w-8 h-8 mx-auto text-muted-foreground mb-3" aria-hidden="true" />
+      <p className="text-sm font-medium text-foreground">{copy.title}</p>
+      <p className="text-xs text-muted-foreground mt-1 max-w-xs mx-auto leading-relaxed">{copy.note}</p>
     </div>
   );
 }
