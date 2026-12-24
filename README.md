@@ -33,7 +33,7 @@ Student discovery and connection platform for high school and university student
    supabase db reset          # Reset local DB (for clean slate)
 
    # Option B: Via Supabase Dashboard SQL editor
-   # Run migrations/001_init.sql, then migrations/002_rls.sql
+   # Run migration files in supabase/migrations/ in order
    # Then run seed.sql for demo data
    ```
 
