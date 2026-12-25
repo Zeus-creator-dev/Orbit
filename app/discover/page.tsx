@@ -363,16 +363,24 @@ export default function DiscoverPage() {
                   onChange={(e) => setCountryQuery(e.target.value)}
                   onFocus={() => setCountryQuery(countryFilter ? (COUNTRIES.find((c) => c.code === countryFilter)?.name ?? "") : "")}
                   onBlur={() => {
-                    // Match by name (case-insensitive) → select + fly.
-                    const match = COUNTRIES.find((c) => c.name.toLowerCase() === countryQuery.trim().toLowerCase());
+                    // Best name match → select + fly; exact name wins,
+                    // otherwise the first filtered result.
+                    const q = countryQuery.trim().toLowerCase();
+                    const match =
+                      COUNTRIES.find((c) => c.name.toLowerCase() === q) ??
+                      (q ? COUNTRIES.find((c) => c.name.toLowerCase().includes(q)) : undefined);
                     if (match) setCountryFilter(match.code);
                     setCountryQuery("");
                   }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
-                      const match = COUNTRIES.find((c) => c.name.toLowerCase() === countryQuery.trim().toLowerCase());
+                      e.preventDefault();
+                      const q = countryQuery.trim().toLowerCase();
+                      const match =
+                        COUNTRIES.find((c) => c.name.toLowerCase() === q) ??
+                        (q ? COUNTRIES.find((c) => c.name.toLowerCase().includes(q)) : undefined);
                       if (match) setCountryFilter(match.code);
-                      else if (countryQuery.trim() === "") setCountryFilter("");
+                      else if (q === "") setCountryFilter("");
                       setCountryQuery("");
                       (e.target as HTMLInputElement).blur();
                     }
