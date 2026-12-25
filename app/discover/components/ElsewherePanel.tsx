@@ -161,9 +161,14 @@ export function ElsewherePanel({ country, students, onConnect, onAccept, pending
 }
 
 function countryName(country: CountryStat): string {
-  // The stats payload carries the code; the full name comes from the shared
-  // country list so the panel never invents names.
-  return COUNTRIES.find((c) => c.code === country.code)?.name ?? country.code;
+  // Use Intl.DisplayNames to resolve the full country name from the ISO code.
+  // This avoids maintaining a large hardcoded list and covers all countries.
+  try {
+    const displayNames = new Intl.DisplayNames(["en"], { type: "region" });
+    return displayNames.of(country.code) ?? country.code;
+  } catch {
+    return COUNTRIES.find((c) => c.code === country.code)?.name ?? country.code;
+  }
 }
 
 /** One-line aggregate status under the panel title (PRD §8 display labels). */

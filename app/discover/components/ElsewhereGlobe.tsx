@@ -58,13 +58,15 @@ export const ElsewhereGlobe = forwardRef<ElsewhereGlobeHandle, ElsewhereGlobePro
     }, []);
 
     // Slow idle rotation, always on (PRD §7.1 "slowly rotating").
+    // The globe controls are only available after the globe has mounted,
+    // so hook into onGlobeReady as well as a fallback effect.
     useEffect(() => {
       const controls = globeRef.current?.controls();
       if (controls) {
         controls.autoRotate = true;
         controls.autoRotateSpeed = 0.4;
       }
-    }, []);
+    }, [features]);
 
     // Search fly-to: slow rotate + zoom toward the selected area (PRD §7.2).
     // A null flyTo resets the camera to the global view.
@@ -90,6 +92,13 @@ export const ElsewhereGlobe = forwardRef<ElsewhereGlobeHandle, ElsewhereGlobePro
             polygonSideColor={() => "#E3E0D4"}
             polygonStrokeColor={() => "#242923"}
             polygonsTransitionDuration={300}
+            onGlobeReady={() => {
+              const controls = globeRef.current?.controls();
+              if (controls) {
+                controls.autoRotate = true;
+                controls.autoRotateSpeed = 0.4;
+              }
+            }}
             onPolygonHover={(p) => setHover(p ?? null)}
             onPolygonClick={(p) => {
               const code = (p as { properties?: { ISO_A2?: string } } | undefined)?.properties?.ISO_A2;
