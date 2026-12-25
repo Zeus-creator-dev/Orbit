@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createClient } from "@/lib/supabase";
+import { createClient } from "@/lib/createClient";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 
 export type MessageRow = {
