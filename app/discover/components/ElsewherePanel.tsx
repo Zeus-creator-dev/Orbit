@@ -87,7 +87,7 @@ export function ElsewherePanel({ country, students, onConnect, onAccept, pending
         </div>
       </div>
 
-      <div className="mt-3">
+      <div className="mt-3 max-h-[480px] overflow-y-auto pr-1">
         {tab === "people" ? (
           <div className="space-y-3">
             {country?.kind === "hidden" ? (

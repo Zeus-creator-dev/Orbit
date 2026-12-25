@@ -336,7 +336,7 @@ export default function DiscoverPage() {
 
         {tab === "elsewhere" ? (
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
-            <div className="space-y-4">
+            <div className="mx-auto space-y-4">
               <ElsewhereGlobe
                 countries={globe?.countries ?? []}
                 arcs={globe?.arcs ?? []}
