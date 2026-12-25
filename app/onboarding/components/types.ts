@@ -34,9 +34,9 @@ export interface ReviewProfile {
   age_band: string | null;
   discover_local: boolean;
   discover_global: boolean;
-  profile_visibility: "public" | "connections_only";
-  discover_communities: boolean;
-  discover_circles: boolean;
+  profile_visibility: "public" | "connections_only" | null;
+  discover_communities: boolean | null;
+  discover_circles: boolean | null;
   onboarding_completed: boolean;
   onboarding_step: number;
 }

@@ -227,10 +227,10 @@ export function Step9Review({
               <div className="flex flex-wrap gap-1.5 text-xs">
                 {profile.discover_local && <Pill label="Near me" />}
                 {profile.discover_global && <Pill label="Around the world" />}
-                {profile.discover_communities && <Pill label="Communities" />}
-                {profile.discover_circles && <Pill label="Circles" />}
+                {profile.discover_communities !== false && <Pill label="Communities" />}
+                {profile.discover_circles !== false && <Pill label="Circles" />}
                 <Pill
-                  label={profile.profile_visibility === "public" ? "Visible to everyone" : "Connections only"}
+                  label={profile.profile_visibility === "public" || profile.profile_visibility === null ? "Visible to everyone" : "Connections only"}
                 />
               </div>
             </Row>
@@ -263,3 +263,4 @@ function Pill({ label }: { label: string }) {
     </span>
   );
 }
+
