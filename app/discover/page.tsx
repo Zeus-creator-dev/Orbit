@@ -151,19 +151,26 @@ export default function DiscoverPage() {
     return () => clearTimeout(t);
   }, [draft]);
 
-  // Load circles when that tab opens.
+  // Load circles when that tab opens (also the retry path).
+  const loadCircles = useCallback(async () => {
+    setCirclesLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/circles", { cache: "no-store" });
+      if (!res.ok) throw new Error(await res.json().then((j) => j.error ?? "Request failed").catch(() => "Request failed"));
+      const json = (await res.json()) as { circles: Circle[] };
+      setCircles(json.circles ?? []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load circles.");
+    } finally {
+      setCirclesLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (!ready || tab !== "circles") return;
-    setCirclesLoading(true);
-    fetch("/api/circles", { cache: "no-store" })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(await res.json().then((j) => j.error ?? "Request failed").catch(() => "Request failed"));
-        const json = (await res.json()) as { circles: Circle[] };
-        setCircles(json.circles ?? []);
-      })
-      .catch((e) => setError(e instanceof Error ? e.message : "Failed to load circles."))
-      .finally(() => setCirclesLoading(false));
-  }, [ready, tab]);
+    loadCircles();
+  }, [ready, tab, loadCircles]);
 
   const act = useCallback(
     async (method: "connect" | "accept", targetId: string) => {
@@ -284,8 +291,18 @@ export default function DiscoverPage() {
         </div>
 
         {error ? (
-          <div className="mb-4">
-            <ErrorNote>{error}</ErrorNote>
+          <div className="mb-4 flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <ErrorNote>{error}</ErrorNote>
+            </div>
+            <Button
+              variant="secondary"
+              type="button"
+              className="shrink-0 h-8 px-3 text-xs"
+              onClick={() => (tab === "circles" ? loadCircles() : loadStudents())}
+            >
+              Retry
+            </Button>
           </div>
         ) : null}
 
@@ -341,10 +358,12 @@ export default function DiscoverPage() {
             </div>
 
             {students.length === 0 ? (
-              <EmptyState
-                hasFilters={tab === "orbit" ? activeFilters || query.trim() !== "" : query.trim() !== ""}
-                tab={tab}
-              />
+              error ? null : (
+                <EmptyState
+                  hasFilters={tab === "orbit" ? activeFilters || query.trim() !== "" : query.trim() !== ""}
+                  tab={tab}
+                />
+              )
             ) : (
               <div className="space-y-3">
                 <p className="text-xs text-muted-foreground">
@@ -371,7 +390,7 @@ export default function DiscoverPage() {
             {circlesLoading ? (
               <p className="text-sm text-muted-foreground text-center py-8">Loading circles…</p>
             ) : circles.length === 0 ? (
-              <EmptyState hasFilters={false} tab="circles" />
+              error ? null : <EmptyState hasFilters={false} tab="circles" />
             ) : (
               circles.map((c) => (
                 <div key={c.id} className="rounded-2xl border border-border bg-background p-4">
