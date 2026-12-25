@@ -267,6 +267,7 @@ export async function POST(request: NextRequest) {
 
     // The target must pass the viewer-relative discovery gate (006 RPC).
     const targets = await supabase.rpc("discover_targets", { viewer: me, local: false });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const found = (targets as any)?.data?.find((t: any) => t.id === targetId);
     if (!found) {
       return NextResponse.json(

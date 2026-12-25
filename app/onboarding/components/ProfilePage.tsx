@@ -24,7 +24,7 @@ import {
 } from "@/app/onboarding/components/ui";
 import { CatalogMultiSelect } from "@/app/onboarding/components/CatalogMultiSelect";
 import { COUNTRY_OPTIONS } from "@/lib/countries";
-import { cn } from "@/lib/utils";
+// import { cn } from "@/lib/utils"; // Removed: unused
 import type { Catalog, ReviewData } from "@/app/onboarding/components/types";
 
 const EDU_LABEL: Record<string, string> = {
@@ -158,8 +158,8 @@ export function ProfilePage() {
       return m;
     };
     const skillBy = new Map(catalog?.skills.map((s) => [s.name, s.id]) ?? []);
-    setIntIds((review.interests ?? []).map((n) => nameToId(catalog!, "interests").get(n)).filter(Boolean) as string[]);
-    setAmbIds((review.ambitions ?? []).map((n) => nameToId(catalog!, "ambitions").get(n)).filter(Boolean) as string[]);
+    setIntIds((review.interests ?? []).map((n) => nameToId(catalog, "interests").get(n)).filter(Boolean) as string[]);
+    setAmbIds((review.ambitions ?? []).map((n) => nameToId(catalog, "ambitions").get(n)).filter(Boolean) as string[]);
     setSkillIds((review.skills ?? []).map((n) => skillBy.get(n)).filter(Boolean) as string[]);
     setProjects(
       (review.projects ?? []).map((pr) => ({
@@ -167,7 +167,6 @@ export function ProfilePage() {
         description: pr.description ?? "",
       }))
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [review, catalog, loading]);
 
   const save = useCallback(
