@@ -89,18 +89,18 @@ export const ElsewhereGlobe = forwardRef<ElsewhereGlobeHandle, ElsewhereGlobePro
     }, []);
 
     return (
-      <div className="relative overflow-hidden rounded-2xl">
-        <div className="h-72 w-full sm:h-80">
+      <div className="relative overflow-hidden rounded-3xl border border-border bg-[#F6F5F0] shadow-sm flex items-center justify-center p-2">
+        <div className="h-[360px] w-full sm:h-[400px] flex items-center justify-center">
           <GlobeC
             ref={globeRef}
             globeImageUrl="https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg"
-            backgroundColor="#1b2018"
+            backgroundColor="#F6F5F0"
             polygonsData={features}
             polygonGeoJsonGeometry={(d) => (d as { geometry: { type: string; coordinates: number[] } }).geometry}
             polygonAltitude={(d) => (d === hover ? 0.12 : 0.02)}
-            polygonCapColor={() => "rgba(166, 180, 157, 0.55)"}
-            polygonSideColor={() => "rgba(166, 180, 157, 0.18)"}
-            polygonStrokeColor={() => "rgba(36, 41, 35, 0.5)"}
+            polygonCapColor={() => "#F6F5F0"}
+            polygonSideColor={() => "#A6B49D"}
+            polygonStrokeColor={() => "#242923"}
             polygonsTransitionDuration={300}
             onPolygonHover={(p) => {
               pause();
@@ -116,7 +116,7 @@ export const ElsewhereGlobe = forwardRef<ElsewhereGlobeHandle, ElsewhereGlobePro
             arcStartLng={(d) => (d as Arc).from.lng}
             arcEndLat={(d) => (d as Arc).to.lat}
             arcEndLng={(d) => (d as Arc).to.lng}
-            arcColor={() => ["rgba(166, 180, 157, 0.5)", "rgba(246, 245, 240, 0.4)"]}
+            arcColor={() => ["#242923", "#A6B49D"]}
             arcDashLength={0.35}
             arcDashGap={0.2}
             arcDashAnimateTime={4000}
@@ -127,7 +127,7 @@ export const ElsewhereGlobe = forwardRef<ElsewhereGlobeHandle, ElsewhereGlobePro
         <button
           type="button"
           onClick={onReturnToGlobal}
-          className="absolute bottom-2 left-2 rounded-full border border-border bg-background/90 px-3 py-1 text-[11px] font-medium text-foreground shadow"
+          className="absolute bottom-4 left-4 rounded-full border border-border bg-card/90 px-4 py-1.5 text-xs font-medium text-foreground shadow-md hover:bg-muted transition-colors"
         >
           World view
         </button>
