@@ -13,6 +13,7 @@ import { Step7Skills } from "@/app/onboarding/components/Step7Skills";
 import { Step8Discovery } from "@/app/onboarding/components/Step8Discovery";
 import { Step9Review } from "@/app/onboarding/components/Step9Review";
 import { CompletionScreen } from "@/app/onboarding/components/CompletionScreen";
+import { ProfilePage } from "@/app/onboarding/components/ProfilePage";
 import { BrandMark } from "@/app/onboarding/components/ui";
 import type { Catalog, ReviewData } from "@/app/onboarding/components/types";
 
@@ -250,6 +251,28 @@ export default function OnboardingPage() {
           Loading your space…
         </p>
       </div>
+    );
+  }
+
+  // Review mode (?review=1): a finished user viewing/editing their profile.
+  // Render the profile page directly — no step flow, no progress bar.
+  if (reviewMode) {
+    return (
+      <OnboardingChrome showSignIn={false}>
+        <div className="mb-6 flex items-center justify-between">
+          <div>
+            <h1 className="text-lg font-semibold tracking-tight text-foreground">Your profile</h1>
+            <p className="text-sm text-muted-foreground">This is how you appear to other students. Edit anything.</p>
+          </div>
+          <a
+            href="/discover"
+            className="shrink-0 rounded-full px-3.5 py-2 text-sm font-medium text-foreground hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Back to Orbit
+          </a>
+        </div>
+        <ProfilePage />
+      </OnboardingChrome>
     );
   }
 

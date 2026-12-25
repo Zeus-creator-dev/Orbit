@@ -31,7 +31,7 @@ export async function GET() {
       supabase
         .from("profiles")
         .select(
-          "display_name, username, bio, education_stage, country_code, city_region, age_band, discover_local, discover_global, profile_visibility, discover_communities, discover_circles, onboarding_completed, onboarding_step"
+          "display_name, username, bio, avatar_url, education_stage, country_code, city_region, age_band, discover_local, discover_global, profile_visibility, discover_communities, discover_circles, onboarding_completed, onboarding_step"
         )
         .eq("id", userId)
         .maybeSingle(),

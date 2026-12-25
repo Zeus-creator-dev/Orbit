@@ -27,6 +27,7 @@ export interface ReviewProfile {
   display_name: string | null;
   username: string | null;
   bio: string | null;
+  avatar_url: string | null;
   education_stage: string | null;
   country_code: string | null;
   city_region: string | null;
