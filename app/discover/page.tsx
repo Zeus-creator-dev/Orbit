@@ -20,7 +20,10 @@ import {
 } from "@/app/onboarding/components/ui";
 import { cn } from "@/lib/utils";
 import { COUNTRIES } from "@/lib/countries";
+import type { CountryStat, Arc } from "@/app/api/elsewhere/route";
 import { ProfileCard, type DiscoverStudent } from "./components/ProfileCard";
+import { ElsewhereGlobe } from "./components/ElsewhereGlobe";
+import { ElsewherePanel } from "./components/ElsewherePanel";
 
 type Tab = "orbit" | "around" | "elsewhere" | "circles";
 
@@ -72,6 +75,9 @@ export default function DiscoverPage() {
 
   // The caller's own interests, for the interest filter chips.
   const [ownInterests, setOwnInterests] = useState<string[]>([]);
+
+  // Elsewhere globe: aggregated country stats + connection arcs (PRD §7).
+  const [globe, setGlobe] = useState<{ countries: CountryStat[]; arcs: Arc[] } | null>(null);
 
   // Circles.
   const [circles, setCircles] = useState<Circle[]>([]);
@@ -172,6 +178,15 @@ export default function DiscoverPage() {
     loadCircles();
   }, [ready, tab, loadCircles]);
 
+  // Load globe stats once when the Elsewhere tab opens (PRD §7.1).
+  useEffect(() => {
+    if (!ready || tab !== "elsewhere" || globe) return;
+    fetch("/api/elsewhere", { cache: "no-store" })
+      .then(async (r) => (r.ok ? ((await r.json()) as { countries?: CountryStat[]; arcs?: Arc[] }) : { countries: [], arcs: [] }))
+      .then((j) => setGlobe({ countries: j.countries ?? [], arcs: j.arcs ?? [] }))
+      .catch(() => setGlobe({ countries: [], arcs: [] }));
+  }, [ready, tab, globe]);
+
   const act = useCallback(
     async (method: "connect" | "accept", targetId: string) => {
       setPending((prev) => new Set(prev).add(targetId));
@@ -233,7 +248,20 @@ export default function DiscoverPage() {
 
   const activeFilters = interestFilter !== "" || stageFilter !== "" || countryFilter !== "";
 
-  if (!ready || (loading && students.length === 0 && tab !== "circles")) {
+  // Elsewhere: the selected country, resolved against the aggregate stats.
+  // A code with no stats row (no orbiters there yet) still resolves, with
+  // the suppressed label — the panel opens, the globe keeps its view.
+  const selectedCountry: CountryStat | null =
+    countryFilter === ""
+      ? null
+      : (globe?.countries.find((c) => c.code === countryFilter) ?? {
+          code: countryFilter,
+          label: "Too few to show",
+          kind: "hidden" as const,
+          centroid: null,
+        });
+
+  if (!ready || (loading && students.length === 0 && tab !== "circles" && tab !== "elsewhere")) {
     return (
       <div className="w-full max-w-2xl mx-auto py-16 px-4">
         <p className="text-sm text-muted-foreground text-center">Loading Orbit…</p>
@@ -306,7 +334,56 @@ export default function DiscoverPage() {
           </div>
         ) : null}
 
-        {tab !== "circles" ? (
+        {tab === "elsewhere" ? (
+          <div className="space-y-4">
+            <ElsewhereGlobe
+              countries={globe?.countries ?? []}
+              arcs={globe?.arcs ?? []}
+              flyTo={
+                selectedCountry?.centroid
+                  ? { lat: selectedCountry.centroid[0], lng: selectedCountry.centroid[1] }
+                  : null
+              }
+              onCountrySelect={(code) => setCountryFilter(code)}
+              onReturnToGlobal={() => setCountryFilter("")}
+            />
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <Select
+                value={countryFilter}
+                onChange={(e) => setCountryFilter(e.target.value)}
+                className="h-10 w-full sm:flex-1"
+                aria-label="Select a country to explore"
+              >
+                <option value="">World view — every country</option>
+                {COUNTRIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+              <div className="relative w-full sm:w-56">
+                <Search
+                  className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
+                  aria-hidden="true"
+                />
+                <TextInput
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  placeholder="Search by name…"
+                  className="pl-10 h-10"
+                  aria-label="Search students by name"
+                />
+              </div>
+            </div>
+            <ElsewherePanel
+              country={selectedCountry}
+              students={students}
+              onConnect={(id) => act("connect", id)}
+              onAccept={(id) => act("accept", id)}
+              pending={pending}
+            />
+          </div>
+        ) : tab !== "circles" ? (
           <>
             {/* Search + context filters */}
             <div className="mb-4 flex flex-col gap-3">

@@ -73,8 +73,12 @@ export const ElsewhereGlobe = forwardRef<ElsewhereGlobeHandle, ElsewhereGlobePro
     }, []);
 
     // Search fly-to: smooth rotate + zoom toward the selected area (PRD §7.2).
+    // A null flyTo resets the camera to the global view.
     useEffect(() => {
-      if (flyTo) globeRef.current?.pointOfView({ lat: flyTo.lat, lng: flyTo.lng, altitude: 1.5 }, 1000);
+      globeRef.current?.pointOfView(
+        flyTo ? { lat: flyTo.lat, lng: flyTo.lng, altitude: 1.5 } : { lat: 20, lng: 0, altitude: 2.5 },
+        1000
+      );
     }, [flyTo]);
 
     const pause = useCallback(() => {
