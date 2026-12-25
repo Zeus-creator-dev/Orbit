@@ -31,7 +31,7 @@ const TABS: Array<{ id: Tab; label: string; icon: typeof Users }> = [
   { id: "circles", label: "Circles", icon: MessageCircle },
 ];
 
-interface Circle {
+export interface Circle {
   id: string;
   topic: string;
   description: string | null;
