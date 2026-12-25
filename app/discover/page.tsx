@@ -74,6 +74,10 @@ export default function DiscoverPage() {
   const [stageFilter, setStageFilter] = useState("");
   const [countryFilter, setCountryFilter] = useState("");
 
+  // Combined country selector: the Elsewhere search box doubles as the
+  // country dropdown — typing filters the list, picking flies the globe.
+  const [countryQuery, setCountryQuery] = useState("");
+
   // The caller's own interests, for the interest filter chips.
   const [ownInterests, setOwnInterests] = useState<string[]>([]);
 
@@ -352,33 +356,57 @@ export default function DiscoverPage() {
                 onCountrySelect={(code) => setCountryFilter(code)}
                 onReturnToGlobal={() => setCountryFilter("")}
               />
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <Select
-                  value={countryFilter}
-                  onChange={(e) => setCountryFilter(e.target.value)}
-                  className="h-10 w-full sm:flex-1"
-                  aria-label="Select a country to explore"
-                >
-                  <option value="">World view — every country</option>
-                  {COUNTRIES.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.name}
-                    </option>
-                  ))}
-                </Select>
-                <div className="relative w-full sm:w-56">
-                  <Search
-                    className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
-                    aria-hidden="true"
-                  />
-                  <TextInput
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    placeholder="Search by name…"
-                    className="pl-10 h-10"
-                    aria-label="Search students by name"
-                  />
-                </div>
+              <div className="relative w-full sm:w-80">
+                <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" aria-hidden="true" />
+                <TextInput
+                  value={countryQuery}
+                  onChange={(e) => setCountryQuery(e.target.value)}
+                  onFocus={() => setCountryQuery(countryFilter ? (COUNTRIES.find((c) => c.code === countryFilter)?.name ?? "") : "")}
+                  onBlur={() => {
+                    // Match by name (case-insensitive) → select + fly.
+                    const match = COUNTRIES.find((c) => c.name.toLowerCase() === countryQuery.trim().toLowerCase());
+                    if (match) setCountryFilter(match.code);
+                    setCountryQuery("");
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      const match = COUNTRIES.find((c) => c.name.toLowerCase() === countryQuery.trim().toLowerCase());
+                      if (match) setCountryFilter(match.code);
+                      else if (countryQuery.trim() === "") setCountryFilter("");
+                      setCountryQuery("");
+                      (e.target as HTMLInputElement).blur();
+                    }
+                  }}
+                  placeholder="Jump to a country…"
+                  className="pl-10 h-10"
+                  aria-label="Type a country to spin the globe"
+                />
+                {countryQuery.trim() !== "" ? (
+                  <div className="absolute top-12 left-0 right-0 z-10 max-h-56 overflow-y-auto rounded-xl border border-border bg-card p-1 shadow-lg">
+                    <button
+                      type="button"
+                      onClick={() => { setCountryFilter(""); setCountryQuery(""); }}
+                      className="w-full rounded-lg px-3 py-2 text-left text-xs text-muted-foreground hover:bg-muted"
+                    >
+                      World view — every country
+                    </button>
+                    {COUNTRIES.filter((c) => c.name.toLowerCase().includes(countryQuery.trim().toLowerCase()))
+                      .slice(0, 8)
+                      .map((c) => (
+                        <button
+                          key={c.code}
+                          type="button"
+                          onClick={() => { setCountryFilter(c.code); setCountryQuery(""); }}
+                          className={cn(
+                            "w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-muted",
+                            c.code === countryFilter ? "bg-muted text-foreground" : "text-foreground"
+                          )}
+                        >
+                          {c.name}
+                        </button>
+                      ))}
+                  </div>
+                ) : null}
               </div>
             </div>
             <div className="w-full lg:col-span-5">

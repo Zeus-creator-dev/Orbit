@@ -86,7 +86,7 @@ export const ElsewhereGlobe = forwardRef<ElsewhereGlobeHandle, ElsewhereGlobePro
     useEffect(() => {
       const controls = globeRef.current?.controls();
       if (controls) {
-        controls.autoRotate = flyKey === "world";
+        controls.autoRotate = true;
         controls.autoRotateSpeed = 0.4;
       }
       if (flyTo) {
