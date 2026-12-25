@@ -24,3 +24,6 @@ node_modules/
 *.tstamp
 .vercel
 .env*
+
+# Personal agent config
+.claude.local.md
