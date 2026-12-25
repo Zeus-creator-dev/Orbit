@@ -55,3 +55,9 @@ export const onboardingStepSchema = z.object({
 });
 
 export const onboardingStep = onboardingStepSchema;
+
+// Messaging (PRD §10)
+export const sendMessageSchema = z.object({
+  conversation_id: z.string().uuid(),
+  content: z.string().min(1, "Message required").max(5000, "Message too long"),
+});
