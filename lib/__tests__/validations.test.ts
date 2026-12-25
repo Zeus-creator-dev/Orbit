@@ -157,6 +157,23 @@ describe("skillsSchema (optional / skippable)", () => {
       }).success
     ).toBe(false);
   });
+  it("rejects a project with only a description", () => {
+    // A description with no title is still missing the required field.
+    expect(
+      skillsSchema.safeParse({
+        projects: [{ description: "No title here" }],
+      }).success
+    ).toBe(false);
+  });
+  it("accepts a project without a description (UI omits it)", () => {
+    // Step7Skills sends `description: p.description.trim() || undefined`,
+    // so a title-only project is the normal path and must not 400.
+    expect(
+      skillsSchema.safeParse({
+        projects: [{ title: "Robotics club" }],
+      }).success
+    ).toBe(true);
+  });
   it("rejects non-UUID skill ids", () => {
     expect(skillsSchema.safeParse({ skills: ["python"] }).success).toBe(false);
   });

@@ -36,7 +36,7 @@ export const skillsSchema = z.object({
   projects: z.array(
     z.object({
       title: z.string().max(80, "Project title too long"),
-      description: z.string().max(500, "Description too long"),
+      description: z.string().max(500, "Description too long").optional(),
     })
   ).optional(),
 });
