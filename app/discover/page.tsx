@@ -20,6 +20,7 @@ import {
 } from "@/app/onboarding/components/ui";
 import { cn } from "@/lib/utils";
 import { COUNTRIES } from "@/lib/countries";
+import { centroidFor } from "@/lib/geo";
 import type { CountryStat, Arc } from "@/app/api/elsewhere/route";
 import { ProfileCard, type DiscoverStudent } from "./components/ProfileCard";
 import { ElsewhereGlobe } from "./components/ElsewhereGlobe";
@@ -251,6 +252,10 @@ export default function DiscoverPage() {
   // Elsewhere: the selected country, resolved against the aggregate stats.
   // A code with no stats row (no orbiters there yet) still resolves, with
   // the suppressed label — the panel opens, the globe keeps its view.
+  // Camera target: any selected country code with a known centroid flies
+  // there; unknown codes keep the world view.
+  const flyTo = countryFilter ? centroidFor(countryFilter) : null;
+
   const selectedCountry: CountryStat | null =
     countryFilter === ""
       ? null
@@ -341,10 +346,9 @@ export default function DiscoverPage() {
                 countries={globe?.countries ?? []}
                 arcs={globe?.arcs ?? []}
                 flyTo={
-                  selectedCountry?.centroid
-                    ? { lat: selectedCountry.centroid[0], lng: selectedCountry.centroid[1] }
-                    : null
+                  flyTo ? { lat: flyTo[0], lng: flyTo[1] } : null
                 }
+                selectedCode={countryFilter || null}
                 onCountrySelect={(code) => setCountryFilter(code)}
                 onReturnToGlobal={() => setCountryFilter("")}
               />
