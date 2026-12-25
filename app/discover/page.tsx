@@ -270,8 +270,8 @@ export default function DiscoverPage() {
   }
 
   return (
-    <div className="w-full max-w-2xl mx-auto py-6 sm:py-10 px-4">
-      {/* Top nav: brand + sign out. Tabs below keep the page on one column. */}
+    <div className={cn("w-full mx-auto py-6 sm:py-10 px-4", tab === "elsewhere" ? "max-w-7xl" : "max-w-2xl")}>
+      {/* Top nav: brand + sign out. Tabs below keep the page focused. */}
       <div className="mb-4 flex items-center justify-between">
         <BrandMark />
         <div className="flex items-center gap-2">
@@ -335,53 +335,57 @@ export default function DiscoverPage() {
         ) : null}
 
         {tab === "elsewhere" ? (
-          <div className="space-y-4">
-            <ElsewhereGlobe
-              countries={globe?.countries ?? []}
-              arcs={globe?.arcs ?? []}
-              flyTo={
-                selectedCountry?.centroid
-                  ? { lat: selectedCountry.centroid[0], lng: selectedCountry.centroid[1] }
-                  : null
-              }
-              onCountrySelect={(code) => setCountryFilter(code)}
-              onReturnToGlobal={() => setCountryFilter("")}
-            />
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <Select
-                value={countryFilter}
-                onChange={(e) => setCountryFilter(e.target.value)}
-                className="h-10 w-full sm:flex-1"
-                aria-label="Select a country to explore"
-              >
-                <option value="">World view — every country</option>
-                {COUNTRIES.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.name}
-                  </option>
-                ))}
-              </Select>
-              <div className="relative w-full sm:w-56">
-                <Search
-                  className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
-                  aria-hidden="true"
-                />
-                <TextInput
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  placeholder="Search by name…"
-                  className="pl-10 h-10"
-                  aria-label="Search students by name"
-                />
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
+            <div className="space-y-4">
+              <ElsewhereGlobe
+                countries={globe?.countries ?? []}
+                arcs={globe?.arcs ?? []}
+                flyTo={
+                  selectedCountry?.centroid
+                    ? { lat: selectedCountry.centroid[0], lng: selectedCountry.centroid[1] }
+                    : null
+                }
+                onCountrySelect={(code) => setCountryFilter(code)}
+                onReturnToGlobal={() => setCountryFilter("")}
+              />
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <Select
+                  value={countryFilter}
+                  onChange={(e) => setCountryFilter(e.target.value)}
+                  className="h-10 w-full sm:flex-1"
+                  aria-label="Select a country to explore"
+                >
+                  <option value="">World view — every country</option>
+                  {COUNTRIES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.name}
+                    </option>
+                  ))}
+                </Select>
+                <div className="relative w-full sm:w-56">
+                  <Search
+                    className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <TextInput
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    placeholder="Search by name…"
+                    className="pl-10 h-10"
+                    aria-label="Search students by name"
+                  />
+                </div>
               </div>
             </div>
-            <ElsewherePanel
-              country={selectedCountry}
-              students={students}
-              onConnect={(id) => act("connect", id)}
-              onAccept={(id) => act("accept", id)}
-              pending={pending}
-            />
+            <div>
+              <ElsewherePanel
+                country={selectedCountry}
+                students={students}
+                onConnect={(id) => act("connect", id)}
+                onAccept={(id) => act("accept", id)}
+                pending={pending}
+              />
+            </div>
           </div>
         ) : tab !== "circles" ? (
           <>

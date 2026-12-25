@@ -1,15 +1,6 @@
 "use client";
 
-import {
-  forwardRef,
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useState,
-  type ComponentType,
-  type MutableRefObject,
-} from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ComponentType, type MutableRefObject } from "react";
 import dynamic from "next/dynamic";
 import type { GlobeMethods, GlobeProps } from "react-globe.gl";
 import type { CountryStat, Arc } from "@/app/api/elsewhere/route";
@@ -37,18 +28,21 @@ export interface ElsewhereGlobeHandle {
 }
 
 /**
- * The Elsewhere 3D globe (PRD §7.1–§7.3): slowly rotating earth with country
- * polygons, restrained aggregate connection arcs and a camera fly-to for
- * search. The globe is a viewer — it renders reference geometry and the
- * aggregate labels the API already computed; it never plots individual
- * users or their locations (PRD §8).
+ * The Elsewhere 3D globe (PRD §7.1–§7.3): a slowly spinning off-white globe
+ * with black country outlines, restrained aggregate connection arcs and a
+ * camera fly-to for search. The globe is a viewer — it renders reference
+ * geometry and the aggregate labels the API already computed; it never
+ * plots individual users or their locations (PRD §8).
+ *
+ * Look: the base sphere is disabled (`showGlobe: false`); the globe is drawn
+ * entirely by the off-white country polygons with charcoal outlines, so it
+ * reads as an outlined globe floating on the page background.
  */
 export const ElsewhereGlobe = forwardRef<ElsewhereGlobeHandle, ElsewhereGlobeProps>(
   function ElsewhereGlobe({ arcs, flyTo, onCountrySelect, onReturnToGlobal }, ref) {
     const globeRef = useRef<GlobeMethods | undefined>(undefined);
     const [hover, setHover] = useState<object | null>(null);
     const [features, setFeatures] = useState<object[]>([]);
-    const active = useRef(false);
 
     useImperativeHandle(ref, () => ({
       pointOfView: (v, ms) => globeRef.current?.pointOfView(v, ms),
@@ -63,51 +57,41 @@ export const ElsewhereGlobe = forwardRef<ElsewhereGlobeHandle, ElsewhereGlobePro
         .catch(() => setFeatures([]));
     }, []);
 
-    // Slow idle rotation (PRD §7.1); the first polygon interaction pauses it.
+    // Slow idle rotation, always on (PRD §7.1 "slowly rotating").
     useEffect(() => {
       const controls = globeRef.current?.controls();
       if (controls) {
         controls.autoRotate = true;
-        controls.autoRotateSpeed = 0.3;
+        controls.autoRotateSpeed = 0.4;
       }
     }, []);
 
-    // Search fly-to: smooth rotate + zoom toward the selected area (PRD §7.2).
+    // Search fly-to: slow rotate + zoom toward the selected area (PRD §7.2).
     // A null flyTo resets the camera to the global view.
     useEffect(() => {
       globeRef.current?.pointOfView(
-        flyTo ? { lat: flyTo.lat, lng: flyTo.lng, altitude: 1.5 } : { lat: 20, lng: 0, altitude: 2.5 },
-        1000
+        flyTo ? { lat: flyTo.lat, lng: flyTo.lng, altitude: 1.3 } : { lat: 20, lng: 0, altitude: 2.2 },
+        2000
       );
     }, [flyTo]);
 
-    const pause = useCallback(() => {
-      if (active.current) return;
-      active.current = true;
-      const controls = globeRef.current?.controls();
-      if (controls) controls.autoRotate = false;
-    }, []);
-
     return (
-      <div className="relative overflow-hidden rounded-3xl border border-border bg-[#F6F5F0] shadow-sm flex items-center justify-center p-2">
-        <div className="h-[360px] w-full sm:h-[400px] flex items-center justify-center">
+      <div className="relative h-[420px] w-full overflow-hidden rounded-3xl bg-[#F6F5F0] sm:h-[480px]">
+        <div className="h-full w-full">
           <GlobeC
             ref={globeRef}
-            globeImageUrl="https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg"
             backgroundColor="#F6F5F0"
+            showGlobe={false}
+            showAtmosphere={false}
             polygonsData={features}
             polygonGeoJsonGeometry={(d) => (d as { geometry: { type: string; coordinates: number[] } }).geometry}
-            polygonAltitude={(d) => (d === hover ? 0.12 : 0.02)}
-            polygonCapColor={() => "#F6F5F0"}
-            polygonSideColor={() => "#A6B49D"}
+            polygonAltitude={(d) => (d === hover ? 0.14 : 0.03)}
+            polygonCapColor={(d) => (d === hover ? "#E4E8DA" : "#FBFAF4")}
+            polygonSideColor={() => "#E3E0D4"}
             polygonStrokeColor={() => "#242923"}
             polygonsTransitionDuration={300}
-            onPolygonHover={(p) => {
-              pause();
-              setHover(p ?? null);
-            }}
+            onPolygonHover={(p) => setHover(p ?? null)}
             onPolygonClick={(p) => {
-              pause();
               const code = (p as { properties?: { ISO_A2?: string } } | undefined)?.properties?.ISO_A2;
               if (code) onCountrySelect(code);
             }}
@@ -127,7 +111,7 @@ export const ElsewhereGlobe = forwardRef<ElsewhereGlobeHandle, ElsewhereGlobePro
         <button
           type="button"
           onClick={onReturnToGlobal}
-          className="absolute bottom-4 left-4 rounded-full border border-border bg-card/90 px-4 py-1.5 text-xs font-medium text-foreground shadow-md hover:bg-muted transition-colors"
+          className="absolute bottom-3 left-3 rounded-full border border-border bg-card/90 px-3.5 py-1.5 text-xs font-medium text-foreground shadow-md transition-colors hover:bg-muted"
         >
           World view
         </button>
