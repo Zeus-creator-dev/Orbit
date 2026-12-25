@@ -87,7 +87,7 @@ export function ElsewherePanel({ country, students, onConnect, onAccept, pending
         </div>
       </div>
 
-      <div className="mt-3 max-h-[480px] overflow-y-auto pr-1">
+      <div className="mt-3 max-h-[520px] overflow-y-auto pr-1">
         {tab === "people" ? (
           <div className="space-y-3">
             {country?.kind === "hidden" ? (
@@ -104,7 +104,7 @@ export function ElsewherePanel({ country, students, onConnect, onAccept, pending
                 allow global discovery.
               </p>
             ) : (
-              <div className="grid gap-2.5 sm:grid-cols-2">
+              <div className="grid gap-2.5 grid-cols-1">
                 {students.map((s) => (
                   <ProfileCard
                     key={s.id}

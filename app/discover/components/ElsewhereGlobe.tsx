@@ -40,13 +40,32 @@ export interface ElsewhereGlobeHandle {
  */
 export const ElsewhereGlobe = forwardRef<ElsewhereGlobeHandle, ElsewhereGlobeProps>(
   function ElsewhereGlobe({ arcs, flyTo, onCountrySelect, onReturnToGlobal }, ref) {
+    const containerRef = useRef<HTMLDivElement>(null);
     const globeRef = useRef<GlobeMethods | undefined>(undefined);
+    const [dimensions, setDimensions] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
     const [hover, setHover] = useState<object | null>(null);
     const [features, setFeatures] = useState<object[]>([]);
 
     useImperativeHandle(ref, () => ({
       pointOfView: (v, ms) => globeRef.current?.pointOfView(v, ms),
     }));
+
+    // Measure exact container width & height so Globe canvas centers perfectly.
+    useEffect(() => {
+      if (!containerRef.current) return;
+      const observer = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          if (entry.contentRect.width > 0 && entry.contentRect.height > 0) {
+            setDimensions({
+              width: Math.floor(entry.contentRect.width),
+              height: Math.floor(entry.contentRect.height),
+            });
+          }
+        }
+      });
+      observer.observe(containerRef.current);
+      return () => observer.disconnect();
+    }, []);
 
     // Country polygons: one-time fetch of the committed Natural Earth 110m
     // dataset (PRD §7.1: visible continents and country boundaries).
@@ -78,11 +97,14 @@ export const ElsewhereGlobe = forwardRef<ElsewhereGlobeHandle, ElsewhereGlobePro
     }, [flyTo]);
 
     return (
-      <div className="relative h-[420px] w-full overflow-hidden rounded-3xl bg-[#F6F5F0] sm:h-[480px]">
-        <div className="h-full w-full">
-          <GlobeC
-            ref={globeRef}
-            backgroundColor="#F6F5F0"
+      <div ref={containerRef} className="relative h-[420px] w-full overflow-hidden rounded-3xl bg-[#F6F5F0] sm:h-[480px]">
+        {dimensions.width > 0 && dimensions.height > 0 ? (
+          <div className="h-full w-full">
+            <GlobeC
+              ref={globeRef}
+              width={dimensions.width}
+              height={dimensions.height}
+              backgroundColor="#F6F5F0"
             showGlobe={false}
             showAtmosphere={false}
             polygonsData={features}
@@ -117,6 +139,7 @@ export const ElsewhereGlobe = forwardRef<ElsewhereGlobeHandle, ElsewhereGlobePro
             arcsTransitionDuration={0}
           />
         </div>
+        ) : null}
         <button
           type="button"
           onClick={onReturnToGlobal}

@@ -335,8 +335,8 @@ export default function DiscoverPage() {
         ) : null}
 
         {tab === "elsewhere" ? (
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
-            <div className="mx-auto space-y-4">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+            <div className="w-full space-y-4 lg:col-span-7">
               <ElsewhereGlobe
                 countries={globe?.countries ?? []}
                 arcs={globe?.arcs ?? []}
@@ -377,7 +377,7 @@ export default function DiscoverPage() {
                 </div>
               </div>
             </div>
-            <div>
+            <div className="w-full lg:col-span-5">
               <ElsewherePanel
                 country={selectedCountry}
                 students={students}
