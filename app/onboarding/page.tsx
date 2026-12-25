@@ -38,8 +38,13 @@ export default function OnboardingPage() {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [review, setReview] = useState<ReviewData | null>(null);
   const [justCompleted, setJustCompleted] = useState(false);
+  // Review mode (?review=1): a user who already finished onboarding comes back
+  // to view/edit their profile. We stay on the review step instead of the
+  // auto-redirect to /discover, which is what used to bounce them out.
+  const [reviewMode, setReviewMode] = useState(false);
 
-  // Resume from the server once.
+  // Resume from the server once. In review mode (?review=1) a finished user
+  // lands on step 9 instead of being bounced to /discover.
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -51,12 +56,20 @@ export default function OnboardingPage() {
           onboardingCompleted: boolean;
         };
         if (cancelled) return;
-        if (json.onboardingCompleted) {
+        const wantsReview =
+          typeof window !== "undefined" &&
+          new URLSearchParams(window.location.search).get("review") === "1";
+        if (json.onboardingCompleted && !wantsReview) {
           router.replace("/discover");
           return;
         }
         setAuthenticated(!!json.authenticated);
-        setCurrentStep(typeof json.step === "number" ? json.step : 1);
+        if (json.onboardingCompleted && wantsReview) {
+          setReviewMode(true);
+          setCurrentStep(9);
+        } else {
+          setCurrentStep(typeof json.step === "number" ? json.step : 1);
+        }
       } catch {
         if (!cancelled) setCurrentStep(1);
       } finally {
@@ -131,7 +144,13 @@ export default function OnboardingPage() {
       }
       if (json.onboardingCompleted) {
         // Stay on this page for the handoff screen; entering Orbit is a
-        // deliberate next action from there.
+        // deliberate next action from there. In review mode we're already in
+        // Orbit — go back to /discover instead.
+        if (reviewMode) {
+          router.replace("/discover");
+          setSaving(false);
+          return;
+        }
         setJustCompleted(true);
         setSaving(false);
         return;
@@ -264,9 +283,13 @@ export default function OnboardingPage() {
   return (
     <OnboardingChrome showSignIn={!authenticated}>
       <div className="mb-6">
-        <h1 className="text-lg font-semibold tracking-tight text-foreground">Join Orbit</h1>
+        <h1 className="text-lg font-semibold tracking-tight text-foreground">
+          {reviewMode ? "Review your profile" : "Join Orbit"}
+        </h1>
         <p className="text-sm text-muted-foreground">
-          A few short steps and you&apos;re in. Everything saves as you go.
+          {reviewMode
+            ? "Everything is saved. Change anything you like."
+            : "A few short steps and you're in. Everything saves as you go."}
         </p>
       </div>
 

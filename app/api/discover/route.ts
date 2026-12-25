@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createServerSupabaseClient, createServiceRoleClient } from "@/lib/supabase";
+import { createServerSupabaseClient } from "@/lib/supabase";
 import { matchScore, buildReason } from "@/lib/match";
+import { groupDetails } from "@/lib/discover-details";
 
 export const runtime = "nodejs";
 
@@ -112,79 +113,50 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // --- Target catalogue data (service role: join tables are owner-scoped) ---
-    const targetIds = targets.map((t) => t.id);
-    const svc = createServiceRoleClient();
-    const [tInt, tAmb, tSkills, tProjects] = await Promise.all([
-      svc.from("user_interests").select("user_id, interest_id").in("user_id", targetIds),
-      svc.from("user_ambitions").select("user_id, ambition_id").in("user_id", targetIds),
-      svc.from("user_skills").select("user_id, skill_id").in("user_id", targetIds),
-      svc
-        .from("projects")
-        .select("owner_id, title")
-        .eq("visibility", "public")
-        .in("owner_id", targetIds)
-        .order("created_at", { ascending: true }),
-    ]);
-
-    const groupByUser = <T extends { user_id: string }>(
-      rows: T[] | null | undefined,
-      pick: (r: T) => string | undefined
-    ) => {
-      const map = new Map<string, string[]>();
-      for (const r of rows ?? []) {
-        const val = pick(r);
-        if (!val) continue;
-        map.set(r.user_id, [...(map.get(r.user_id) ?? []), val]);
-      }
-      return map;
+    // --- Own catalogue names (authenticated user can read the catalogues). ---
+    // PostgREST rejects `in.()` with an empty list, so skip the query when
+    // the caller has no entries in that table.
+    const idsFor = (set: Set<string>) => [...set];
+    const namesFor = async (table: "interests" | "ambitions" | "skills_cat", ids: string[]) => {
+      if (!ids.length) return [];
+      const res = await supabase.from(table).select("name").in("id", ids);
+      if (res.error) throw res.error;
+      return (res.data ?? []).map((r) => r.name);
     };
-    const intByUser = groupByUser(tInt.data, (r) => r.interest_id);
-    const ambByUser = groupByUser(tAmb.data, (r) => r.ambition_id);
-    const skillsByUser = groupByUser(tSkills.data, (r) => r.skill_id);
-    const projectByUser = new Map<string, string>();
-    for (const r of tProjects.data ?? []) {
-      if (!projectByUser.has(r.owner_id)) projectByUser.set(r.owner_id, r.title);
-    }
-
-    // Resolve all catalogue ids to display names, one pass per catalogue.
-    const idSet = (m: Map<string, string[]>) => {
-      const s = new Set<string>();
-      m.forEach((list) => list.forEach((id) => s.add(id)));
-      return s;
-    };
-    const allIntIds = new Set([...idSet(intByUser), ...ownInterestIds]);
-    const allAmbIds = new Set([...idSet(ambByUser), ...ownAmbitionIds]);
-    const allSkillIds = new Set([...idSet(skillsByUser), ...ownSkillIds]);
-
     const [intNames, ambNames, skillNames] = await Promise.all([
-      svc.from("interests").select("id, name").in("id", [...allIntIds]),
-      svc.from("ambitions").select("id, name").in("id", [...allAmbIds]),
-      svc.from("skills_cat").select("id, name").in("id", [...allSkillIds]),
+      namesFor("interests", idsFor(ownInterestIds)),
+      namesFor("ambitions", idsFor(ownAmbitionIds)),
+      namesFor("skills_cat", idsFor(ownSkillIds)),
     ]);
-    const nameById = (rows: Array<{ id: string; name: string }> | null) =>
-      new Map((rows ?? []).map((r) => [r.id, r.name] as const));
-    const interestName = nameById(intNames.data);
-    const ambitionName = nameById(ambNames.data);
-    const skillName = nameById(skillNames.data);
+    const ownInterestNames = intNames;
+    const ownAmbitionNames = ambNames;
+    const ownSkillNames = skillNames;
 
-    const toNames = (ids: string[] | undefined, resolve: Map<string, string>) =>
-      (ids ?? []).map((id) => resolve.get(id)).filter((n): n is string => Boolean(n));
-
-    const ownInterestNames = toNames([...ownInterestIds], interestName);
-    const ownAmbitionNames = toNames([...ownAmbitionIds], ambitionName);
-    const ownSkillNames = toNames([...ownSkillIds], skillName);
+    // --- Target catalogue details, reduced server-side (007 RPC): only users
+    // that pass the full discovery gate come back, as catalogue names plus
+    // the first public project title. No service role, no private fields. ---
+    const { data: detailRows, error: detailError } = await supabase.rpc("discover_target_details", {
+      viewer: me,
+      local: wantLocal,
+    });
+    if (detailError) {
+      console.error("discover details read failed", detailError);
+      return NextResponse.json({ error: "Failed to load students" }, { status: 500 });
+    }
+    const detailsByUser = groupDetails((detailRows as unknown as Array<{ target_id: string; kind: string; item: string }>) ?? []);
 
     // --- Assemble + score (PRD §6) ---
     let students: DiscoverStudent[] = targets.map((t) => {
-      const sharedInt = (intByUser.get(t.id) ?? []).filter((id) => ownInterestIds.has(id));
-      const sharedAmb = (ambByUser.get(t.id) ?? []).filter((id) => ownAmbitionIds.has(id));
-      const sharedSkills = (skillsByUser.get(t.id) ?? []).filter((id) => ownSkillIds.has(id));
+      const d = detailsByUser.get(t.id) ?? { interests: [], ambitions: [], skills: [], projectTitle: null };
 
-      const sInt = toNames(sharedInt, interestName);
-      const sAmb = toNames(sharedAmb, ambitionName);
-      const sSkills = toNames(sharedSkills, skillName);
-      const tSkills = toNames(skillsByUser.get(t.id), skillName);
+      // Shared sets: the DB already hands back the target's names; intersect
+      // with the caller's own names (both sides resolved to display names).
+      const ownIntSet = new Set(ownInterestNames);
+      const ownAmbSet = new Set(ownAmbitionNames);
+      const ownSkillSet = new Set(ownSkillNames);
+      const sInt = d.interests.filter((n) => ownIntSet.has(n));
+      const sAmb = d.ambitions.filter((n) => ownAmbSet.has(n));
+      const sSkills = d.skills.filter((n) => ownSkillSet.has(n));
 
       const m = matchScore({
         ownInterests: ownInterestNames,
@@ -193,7 +165,7 @@ export async function GET(request: NextRequest) {
         sharedInterests: sInt,
         sharedAmbitions: sAmb,
         sharedSkills: sSkills,
-        targetSkills: tSkills,
+        targetSkills: d.skills,
       });
       const reason = buildReason(sInt, sAmb, sSkills);
 
@@ -207,10 +179,10 @@ export async function GET(request: NextRequest) {
         country_code: t.country_code,
         city_region: t.city_region,
         is_demo: Boolean(t.is_demo),
-        interests: toNames(intByUser.get(t.id), interestName),
-        ambitions: toNames(ambByUser.get(t.id), ambitionName),
-        skills: tSkills,
-        project_title: projectByUser.get(t.id) ?? null,
+        interests: d.interests,
+        ambitions: d.ambitions,
+        skills: d.skills,
+        project_title: d.projectTitle,
         shared_interests: sInt,
         shared_ambitions: sAmb,
         shared_skills: sSkills,

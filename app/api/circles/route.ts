@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createServerSupabaseClient, createServiceRoleClient } from "@/lib/supabase";
+import { createServerSupabaseClient } from "@/lib/supabase";
 
 export const runtime = "nodejs";
 
@@ -44,15 +44,17 @@ export async function GET() {
       return NextResponse.json({ error: "Failed to load circles" }, { status: 500 });
     }
 
-    // Member counts: RLS makes circle_members owner-scoped, so the global
-    // count needs the service-role client (server-only).
-    const svc = createServiceRoleClient();
-    const { data: counts } = await svc
-      .from("circle_members")
-      .select("circle_id");
+    // Member counts: the table is owner-scoped under RLS, so the global
+    // count comes from the `circle_member_counts` RPC (007) — a security
+    // definer aggregate that exposes only the anonymous counts, no member ids.
+    const { data: countRows, error: countsError } = await supabase.rpc("circle_member_counts");
+    if (countsError) {
+      console.error("circle member counts read failed", countsError);
+      return NextResponse.json({ error: "Failed to load circles" }, { status: 500 });
+    }
     const countByCircle = new Map<string, number>();
-    for (const c of counts ?? []) {
-      countByCircle.set(c.circle_id, (countByCircle.get(c.circle_id) ?? 0) + 1);
+    for (const c of (countRows as unknown as Array<{ circle_id: string; member_count: number | string }> | null) ?? []) {
+      countByCircle.set(c.circle_id, Number(c.member_count));
     }
 
     // "Am I a member" is owner-scoped and exact:

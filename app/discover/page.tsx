@@ -240,7 +240,7 @@ export default function DiscoverPage() {
       <div className="mb-4 flex items-center justify-between">
         <BrandMark />
         <div className="flex items-center gap-2">
-          <a href="/onboarding" className="rounded-full px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
+          <a href="/onboarding?review=1" className="rounded-full px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
             Review profile
           </a>
           <Button variant="ghost" type="button" onClick={signOut} className="h-8 px-3 text-xs border border-transparent hover:bg-muted">
@@ -419,7 +419,7 @@ export default function DiscoverPage() {
 
         <div className="mt-8 flex items-center justify-between gap-3 border-t border-border pt-5">
           <a
-            href="/onboarding"
+            href="/onboarding?review=1"
             className="text-sm font-medium text-foreground hover:text-primary"
           >
             Review your profile
