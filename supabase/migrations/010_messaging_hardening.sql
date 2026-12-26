@@ -14,13 +14,22 @@ begin
 end;
 $$;
 
-create trigger trg_touch_conversation_updated_at
-  after insert on messages
-  for each row
-  execute function touch_conversation_updated_at();
+-- Idempotent: the trigger may already exist where an earlier push created it.
+do $$
+begin
+  if not exists (
+    select 1 from pg_trigger where tgname = 'trg_touch_conversation_updated_at'
+  ) then
+    create trigger trg_touch_conversation_updated_at
+      after insert on messages
+      for each row
+      execute function touch_conversation_updated_at();
+  end if;
+end
+$$;
 
-create index idx_messages_latest on messages(conversation_id, created_at desc);
-create index idx_conversations_updated on conversations(updated_at desc);
+create index if not exists idx_messages_latest on messages(conversation_id, created_at desc);
+create index if not exists idx_conversations_updated on conversations(updated_at desc);
 
 -- Blocked users must not share a conversation (gate at insert time).
 create or replace function conversation_members_allowed(
@@ -43,6 +52,7 @@ $$;
 
 -- Security-definer RPC: create a conversation and add members as the actor.
 -- Blocked users and non-discoverable profiles are rejected server-side.
+-- Title validation: max 200 chars to prevent abuse (client also validates).
 create or replace function create_conversation_with_members(
   p_circle_id uuid,
   p_title text,
@@ -56,7 +66,13 @@ as $$
 declare
   v_conv_id uuid;
   v_member uuid;
+  v_title_text text;
 begin
+  -- Validate title length (defense in depth; client also validates).
+  if p_title is not null and length(p_title) > 200 then
+    raise exception 'title too long';
+  end if;
+
   -- Reject self or blocked members up front.
   foreach v_member in array p_member_ids loop
     if v_member = auth.uid() then

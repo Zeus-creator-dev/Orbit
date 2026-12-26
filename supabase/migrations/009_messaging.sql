@@ -1,15 +1,17 @@
 -- 009_messaging.sql — Messaging tables for Orbit communities and circles
+-- Idempotent: safe to re-apply where the objects already exist (the remote
+-- branch recorded this migration content under version 20261225215120).
 -- Run: supabase db push
 
 -- Conversations: circles or 1:1 chats
-create table conversations (
+create table if not exists conversations (
   id uuid primary key default gen_random_uuid(),
   circle_id uuid references circles on delete set null, -- null for 1:1 chats
   title text, -- optional for group convos
   created_at timestamp with time zone default now()
 );
 
-create table conversation_members (
+create table if not exists conversation_members (
   conversation_id uuid references conversations on delete cascade,
   user_id uuid references profiles on delete cascade,
   joined_at timestamp with time zone default now(),
@@ -17,7 +19,7 @@ create table conversation_members (
 );
 
 -- Messages
-create table messages (
+create table if not exists messages (
   id uuid primary key default gen_random_uuid(),
   conversation_id uuid references conversations on delete cascade,
   author_id uuid references profiles on delete cascade,
@@ -28,7 +30,7 @@ create table messages (
 );
 
 -- Read receipts
-create table message_reads (
+create table if not exists message_reads (
   message_id uuid references messages on delete cascade,
   user_id uuid references profiles on delete cascade,
   read_at timestamp with time zone default now(),
@@ -36,9 +38,9 @@ create table message_reads (
 );
 
 -- Indexes for performance
-create index idx_messages_conversation on messages(conversation_id, created_at);
-create index idx_messages_author on messages(author_id);
-create index idx_conversation_members_user on conversation_members(user_id);
+create index if not exists idx_messages_conversation on messages(conversation_id, created_at);
+create index if not exists idx_messages_author on messages(author_id);
+create index if not exists idx_conversation_members_user on conversation_members(user_id);
 
 -- Row Level Security: messaging is private to participants only
 alter table conversations enable row level security;
@@ -47,6 +49,7 @@ alter table messages enable row level security;
 alter table message_reads enable row level security;
 
 -- Conversations: visible only to members; anyone authenticated may create one
+drop policy if exists "conversations_select_member" on conversations;
 create policy "conversations_select_member" on conversations
   for select to authenticated
   using (
@@ -57,17 +60,20 @@ create policy "conversations_select_member" on conversations
     )
   );
 
+drop policy if exists "conversations_insert_any" on conversations;
 create policy "conversations_insert_any" on conversations
   for insert to authenticated
   with check (true);
 
 -- Conversation members: only your own membership rows
+drop policy if exists "conversation_members_own" on conversation_members;
 create policy "conversation_members_own" on conversation_members
   for all to authenticated
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
 -- Messages: visible to conversation members; author writes/edits their own
+drop policy if exists "messages_select_member" on messages;
 create policy "messages_select_member" on messages
   for select to authenticated
   using (
@@ -78,16 +84,19 @@ create policy "messages_select_member" on messages
     )
   );
 
+drop policy if exists "messages_insert_author" on messages;
 create policy "messages_insert_author" on messages
   for insert to authenticated
   with check (auth.uid() = author_id);
 
+drop policy if exists "messages_update_author" on messages;
 create policy "messages_update_author" on messages
   for update to authenticated
   using (auth.uid() = author_id)
   with check (auth.uid() = author_id);
 
 -- Read receipts: only your own
+drop policy if exists "message_reads_own" on message_reads;
 create policy "message_reads_own" on message_reads
   for all to authenticated
   using (auth.uid() = user_id)

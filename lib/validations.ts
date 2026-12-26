@@ -61,3 +61,22 @@ export const sendMessageSchema = z.object({
   conversation_id: z.string().uuid(),
   content: z.string().min(1, "Message required").max(5000, "Message too long"),
 });
+
+export const createConversationSchema = z.object({
+  circle_id: z.string().uuid().optional(),
+  title: z.string().max(200, "Title too long").optional(),
+  member_ids: z.array(z.string().uuid()).optional(),
+});
+
+// Get or create conversation for a circle
+export const getOrCreateCircleConversationSchema = z.object({
+  create_if_missing: z.boolean().optional(),
+});
+
+// Circle member response type (for API return)
+export const circleMemberResponseSchema = z.object({
+  id: z.string().uuid(),
+  display_name: z.string().max(50),
+  username: z.string().max(20),
+  country_code: z.string().length(2).optional(),
+});

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase";
+import { createConversationSchema } from "@/lib/validations";
 
 export const runtime = "nodejs";
 
@@ -40,13 +41,19 @@ export async function POST(request: NextRequest) {
   const me = user.id;
 
   const body = await request.json().catch(() => null);
-  const { circle_id, title, member_ids } = body ?? {};
+  if (!body) {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
+
+  // Validate input with Zod schema (security-hardening).
+  const parsed = createConversationSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.errors[0]?.message || "Invalid input" }, { status: 400 });
+  }
+  const { circle_id, title, member_ids } = parsed.data;
 
   if (circle_id && !UUID_RE.test(circle_id)) {
     return NextResponse.json({ error: "Invalid circle" }, { status: 400 });
-  }
-  if (member_ids && (!Array.isArray(member_ids) || member_ids.some((id: unknown) => typeof id !== "string" || !UUID_RE.test(id)))) {
-    return NextResponse.json({ error: "Invalid member ids" }, { status: 400 });
   }
 
   // Gate: circle_id must exist and caller must be a member.
