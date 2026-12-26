@@ -235,6 +235,8 @@ export default function DiscoverPage() {
           c.id === circleId ? { ...c, joined: true, member_count: c.member_count + 1 } : c
         )
       );
+      // Navigate to the circle's chat page
+      router.push(`/circles/${circleId}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not join the circle.");
     } finally {
@@ -244,7 +246,7 @@ export default function DiscoverPage() {
         return next;
       });
     }
-  }, []);
+  }, [router]);
 
   const signOut = async () => {
     await fetch("/api/auth/signout", { method: "POST" });
@@ -531,6 +533,7 @@ export default function DiscoverPage() {
                       circle={c}
                       busy={circleBusy.has(c.id)}
                       onJoin={() => joinCircle(c.id)}
+                      router={router}
                     />
                   </div>
                   <div className="mt-2 flex items-center gap-2 text-[11px] text-muted-foreground">
@@ -551,8 +554,8 @@ export default function DiscoverPage() {
             )}
             <InfoNote icon="shield">
               Circles are small interest-led groups. Joining respects the age
-              eligibility of each circle, checked on the server. Circle
-              conversations come in a later release.
+              eligibility of each circle, checked on the server. Chat with
+              other members in real-time.
             </InfoNote>
           </div>
         )}
@@ -575,15 +578,22 @@ function CircleAction({
   circle,
   busy,
   onJoin,
+  router,
 }: {
   circle: Circle;
   busy: boolean;
   onJoin: () => void;
+  router: ReturnType<typeof useRouter>;
 }) {
   if (circle.joined) {
     return (
-      <Button variant="secondary" type="button" disabled className="h-8 px-4 text-xs">
-        Joined
+      <Button
+        variant="secondary"
+        type="button"
+        onClick={() => router.push(`/circles/${circle.id}`)}
+        className="h-8 px-4 text-xs"
+      >
+        Chat
       </Button>
     );
   }
