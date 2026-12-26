@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/createClient";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 
@@ -35,7 +35,7 @@ export function useConversationMessages({
 }) {
   const [rtMessages, setRtMessages] = useState<MessageRow[]>(messages);
   const channelRef = useRef<RealtimeChannel | null>(null);
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   const append = useCallback(
     (payload: { new: MessageRow }) => {

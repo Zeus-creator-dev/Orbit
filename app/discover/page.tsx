@@ -7,6 +7,7 @@ import {
   Globe2,
   MapPin,
   MessageCircle,
+  MessagesSquare,
   Search,
   Users,
 } from "lucide-react";
@@ -26,13 +27,14 @@ import { ProfileCard, type DiscoverStudent } from "./components/ProfileCard";
 import { ElsewhereGlobe } from "./components/ElsewhereGlobe";
 import { ElsewherePanel } from "./components/ElsewherePanel";
 
-type Tab = "orbit" | "around" | "elsewhere" | "circles";
+type Tab = "orbit" | "around" | "elsewhere" | "circles" | "mine";
 
 const TABS: Array<{ id: Tab; label: string; icon: typeof Users }> = [
   { id: "orbit", label: "Find Your Orbit", icon: Compass },
   { id: "around", label: "Around Me", icon: MapPin },
   { id: "elsewhere", label: "Elsewhere", icon: Globe2 },
   { id: "circles", label: "Circles", icon: MessageCircle },
+  { id: "mine", label: "My Circles", icon: MessagesSquare },
 ];
 
 export interface Circle {
@@ -152,7 +154,7 @@ export default function DiscoverPage() {
   }, [tab, query, interestFilter, stageFilter, countryFilter]);
 
   useEffect(() => {
-    if (!ready || tab === "circles") return;
+    if (!ready || tab === "circles" || tab === "mine") return;
     loadStudents();
   }, [ready, tab, loadStudents]);
 
@@ -179,7 +181,7 @@ export default function DiscoverPage() {
   }, []);
 
   useEffect(() => {
-    if (!ready || tab !== "circles") return;
+    if (!ready || (tab !== "circles" && tab !== "mine")) return;
     loadCircles();
   }, [ready, tab, loadCircles]);
 
@@ -272,7 +274,7 @@ export default function DiscoverPage() {
           centroid: null,
         });
 
-  if (!ready || (loading && students.length === 0 && tab !== "circles" && tab !== "elsewhere")) {
+  if (!ready || (loading && students.length === 0 && tab !== "circles" && tab !== "mine" && tab !== "elsewhere")) {
     return (
       <div className="w-full max-w-2xl mx-auto py-16 px-4">
         <p className="text-sm text-muted-foreground text-center">Loading Orbit…</p>
@@ -338,7 +340,7 @@ export default function DiscoverPage() {
               variant="secondary"
               type="button"
               className="shrink-0 h-8 px-3 text-xs"
-              onClick={() => (tab === "circles" ? loadCircles() : loadStudents())}
+              onClick={() => (tab === "circles" || tab === "mine" ? loadCircles() : loadStudents())}
             >
               Retry
             </Button>
@@ -429,6 +431,45 @@ export default function DiscoverPage() {
               />
             </div>
           </div>
+        ) : tab === "mine" ? (
+          /* My Circles tab — only the circles this student has joined */
+          <div className="space-y-3">
+            {circlesLoading ? (
+              <p className="text-sm text-muted-foreground text-center py-8">Loading circles…</p>
+            ) : circles.filter((c) => c.joined).length === 0 ? (
+              error ? null : (
+                <>
+                  <EmptyState hasFilters={false} tab="mine" />
+                  <div className="flex justify-center">
+                    <Button
+                      variant="secondary"
+                      type="button"
+                      onClick={() => setTab("circles")}
+                      className="h-8 px-4 text-xs"
+                    >
+                      Browse circles
+                    </Button>
+                  </div>
+                </>
+              )
+            ) : (
+              circles
+                .filter((c) => c.joined)
+                .map((c) => (
+                  <CircleCard
+                    key={c.id}
+                    circle={c}
+                    busy={circleBusy.has(c.id)}
+                    onJoin={() => joinCircle(c.id)}
+                    router={router}
+                  />
+                ))
+            )}
+            <InfoNote icon="shield">
+              These are the circles you're part of. Open a circle to chat
+              with its members in real-time.
+            </InfoNote>
+          </div>
         ) : tab !== "circles" ? (
           <>
             {/* Search + context filters */}
@@ -516,40 +557,13 @@ export default function DiscoverPage() {
               error ? null : <EmptyState hasFilters={false} tab="circles" />
             ) : (
               circles.map((c) => (
-                <div key={c.id} className="rounded-2xl border border-border bg-background p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-foreground">{c.topic}</p>
-                      {c.description ? (
-                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{c.description}</p>
-                      ) : null}
-                      {c.conversation_prompts.length ? (
-                        <p className="mt-2 text-xs text-foreground/80 italic">
-                          “{c.conversation_prompts[0]}”
-                        </p>
-                      ) : null}
-                    </div>
-                    <CircleAction
-                      circle={c}
-                      busy={circleBusy.has(c.id)}
-                      onJoin={() => joinCircle(c.id)}
-                      router={router}
-                    />
-                  </div>
-                  <div className="mt-2 flex items-center gap-2 text-[11px] text-muted-foreground">
-                    <span>
-                      {c.member_count}/{c.member_limit} members
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>
-                      {c.age_eligibility === "under_18"
-                        ? "For students under 18"
-                        : c.age_eligibility === "adults_only"
-                          ? "For students 18+"
-                          : "All ages"}
-                    </span>
-                  </div>
-                </div>
+                <CircleCard
+                  key={c.id}
+                  circle={c}
+                  busy={circleBusy.has(c.id)}
+                  onJoin={() => joinCircle(c.id)}
+                  router={router}
+                />
               ))
             )}
             <InfoNote icon="shield">
@@ -621,6 +635,55 @@ function CircleAction({
     <Button type="button" onClick={onJoin} disabled={busy} className="h-8 px-4 text-xs">
       {busy ? "Joining…" : "Join"}
     </Button>
+  );
+}
+
+function CircleCard({
+  circle,
+  busy,
+  onJoin,
+  router,
+}: {
+  circle: Circle;
+  busy: boolean;
+  onJoin: () => void;
+  router: ReturnType<typeof useRouter>;
+}) {
+  return (
+    <div className="rounded-2xl border border-border bg-background p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-foreground">{circle.topic}</p>
+          {circle.description ? (
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{circle.description}</p>
+          ) : null}
+          {circle.conversation_prompts.length ? (
+            <p className="mt-2 text-xs text-foreground/80 italic">
+              “{circle.conversation_prompts[0]}”
+            </p>
+          ) : null}
+        </div>
+        <CircleAction
+          circle={circle}
+          busy={busy}
+          onJoin={onJoin}
+          router={router}
+        />
+      </div>
+      <div className="mt-2 flex items-center gap-2 text-[11px] text-muted-foreground">
+        <span>
+          {circle.member_count}/{circle.member_limit} members
+        </span>
+        <span aria-hidden="true">·</span>
+        <span>
+          {circle.age_eligibility === "under_18"
+            ? "For students under 18"
+            : circle.age_eligibility === "adults_only"
+              ? "For students 18+"
+              : "All ages"}
+        </span>
+      </div>
+    </div>
   );
 }
 

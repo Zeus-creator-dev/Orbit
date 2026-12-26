@@ -26,7 +26,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ error: "Invalid circle id" }, { status: 400 });
   }
 
-  // Verify the caller is a member of the circle
+  // Verify the caller is a member of the circle.
   const { data: isMember, error: memberError } = await supabase
     .from("circle_members")
     .select("user_id")
@@ -38,33 +38,28 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ error: "You are not a member of this circle" }, { status: 403 });
   }
 
-  // Check if a conversation already exists
-  const { data: existingConv, error: findError } = await supabase
+  // Get-or-create the circle's conversation and seed it with all current
+  // circle members (security-definer RPC; RLS hides other members' rows).
+  const { data: conversationId, error: rpcError } = await supabase.rpc(
+    "get_or_create_circle_conversation",
+    { p_circle_id: circle_id }
+  );
+
+  if (rpcError || !conversationId) {
+    console.error("circle conversation failed", rpcError);
+    return NextResponse.json({ error: "Could not load the circle chat" }, { status: 500 });
+  }
+
+  const { data: conversation, error } = await supabase
     .from("conversations")
-    .select("id, title, created_at")
-    .eq("circle_id", circle_id)
+    .select("id, circle_id, title, created_at")
+    .eq("id", conversationId)
     .single();
 
-  if (findError && findError.code !== "PGRST116") {
-    console.error("conversation lookup failed", findError);
-    return NextResponse.json({ error: "Failed to find conversation" }, { status: 500 });
+  if (error || !conversation) {
+    console.error("conversation fetch failed", error);
+    return NextResponse.json({ error: "Could not load the circle chat" }, { status: 500 });
   }
 
-  if (existingConv) {
-    return NextResponse.json({ conversation: existingConv });
-  }
-
-  // Create a new conversation for the circle
-  const { data: newConv, error: createError } = await supabase
-    .from("conversations")
-    .insert({ circle_id, title: "Circle Chat" })
-    .select("id, title, created_at")
-    .single();
-
-  if (createError) {
-    console.error("conversation creation failed", createError);
-    return NextResponse.json({ error: "Failed to create conversation" }, { status: 500 });
-  }
-
-  return NextResponse.json({ conversation: newConv }, { status: 201 });
+  return NextResponse.json({ conversation }, { status: 200 });
 }

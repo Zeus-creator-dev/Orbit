@@ -8,12 +8,10 @@ import { cn } from "@/lib/utils";
 import { useConversationMessages, type MessageRow } from "@/app/circles/components/useConversationMessages";
 
 type CircleMember = {
-  id: string;
+  user_id: string;
   display_name: string | null;
-  username: string;
+  username: string | null;
   country_code: string | null;
-  age_band: string;
-  profile_visibility: string;
 };
 
 type Conversation = {
@@ -101,7 +99,8 @@ export default function CircleDetailPage() {
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      setError(err.error ?? "Could not send message");
+      // Alert instead of full-page error
+      alert(err.error ?? "Could not send message");
     }
   }, [conversation?.id]);
 
@@ -162,7 +161,7 @@ export default function CircleDetailPage() {
         <h2 className="text-xs font-medium text-foreground mb-2">Members</h2>
         <div className="space-y-1.5">
           {members.map((member) => (
-            <div key={member.id} className="flex items-center gap-2 text-xs">
+            <div key={member.user_id} className="flex items-center gap-2 text-xs">
               <span className="w-6 h-6 bg-muted rounded-full flex items-center justify-center">
                 {member.display_name?.[0]?.toUpperCase() ?? member.username?.[0]?.toUpperCase() ?? "?"}
               </span>

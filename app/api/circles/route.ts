@@ -127,9 +127,13 @@ export async function POST(request: NextRequest) {
       .insert({ circle_id: circleId, user_id: me, role: "member" });
 
     if (insertError) {
+      // Already a member: the composite PK rejects the duplicate (23505).
+      // Treat as idempotent success — rejoining your own circle is a no-op.
+      if (insertError.code === "23505") {
+        return NextResponse.json({ success: true, circle_id: circleId, already_joined: true }, { status: 200 });
+      }
       const blockedByRls =
         insertError.code === "PGRST116" ||
-        insertError.code === "23505" ||
         insertError.code === "00025" ||
         insertError.message?.includes("policy");
       if (blockedByRls) {

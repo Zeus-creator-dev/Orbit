@@ -26,7 +26,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ error: "Invalid circle id" }, { status: 400 });
   }
 
-  // Verify the caller is a member of the circle
+  // Verify the caller is a member of the circle (owner-scoped read of own row).
   const { data: isMember, error: memberError } = await supabase
     .from("circle_members")
     .select("user_id")
@@ -38,29 +38,19 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ error: "You are not a member of this circle" }, { status: 403 });
   }
 
-  // Get all circle members
-  const { data: members, error: membersError } = await supabase
-    .from("circle_members")
-    .select("user_id")
-    .eq("circle_id", circle_id);
+  // Member names come from a security-definer RPC that joins the owner-only
+  // `circle_members` table to the RLS-gated `profiles_public` view, so it
+  // can see other members' names without exposing private fields.
+  const { data: names, error: rpcError } = await supabase.rpc("circle_member_names", {
+    p_circle_id: circle_id,
+  });
 
-  if (membersError) {
-    console.error("circle members read failed", membersError);
+  if (rpcError) {
+    console.error("circle member names failed", rpcError);
     return NextResponse.json({ error: "Failed to load circle members" }, { status: 500 });
   }
 
-  const memberIds = (members ?? []).map((m) => m.user_id);
+  const members = (names as unknown as Array<{ user_id: string; display_name: string | null; username: string | null; country_code: string | null }> | null) ?? [];
 
-  // Fetch profile data for each member (only discoverable profiles)
-  const { data: profiles, error: profilesError } = await supabase
-    .from("profiles")
-    .select("id, display_name, username, country_code, age_band, profile_visibility")
-    .in("id", memberIds);
-
-  if (profilesError) {
-    console.error("profiles read failed", profilesError);
-    return NextResponse.json({ error: "Failed to load member profiles" }, { status: 500 });
-  }
-
-  return NextResponse.json({ members: profiles ?? [] });
+  return NextResponse.json({ members });
 }
