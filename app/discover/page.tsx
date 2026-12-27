@@ -236,7 +236,7 @@ export default function DiscoverPage() {
       }
       const conv = await res.json();
       window.open(`/messages/${conv.id}`, "_blank");
-    } catch (e) {
+    } catch {
       alert("Could not start conversation.");
     }
   }, []);

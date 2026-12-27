@@ -8,7 +8,6 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 /** POST /api/block { target_id } — block a user */
 export async function POST(request: NextRequest) {
   try {
-    const _request = request; // eslint-disable-line @typescript-eslint/no-unused-vars
     const supabase = await createServerSupabaseClient();
     const {
       data: { user },
@@ -81,7 +80,7 @@ export async function DELETE(request: NextRequest) {
 }
 
 /** GET /api/block — list blocked users */
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
     const supabase = await createServerSupabaseClient();
     const {

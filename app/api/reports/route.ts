@@ -51,9 +51,8 @@ export async function POST(request: NextRequest) {
 }
 
 /** GET /api/reports?recent=1 — list reports by caller (for moderation UI) */
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
-    const _request = request; // eslint-disable-line @typescript-eslint/no-unused-vars
     const supabase = await createServerSupabaseClient();
     const {
       data: { user },
