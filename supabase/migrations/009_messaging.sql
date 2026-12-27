@@ -103,27 +103,37 @@ create policy "message_reads_own" on message_reads
   with check (auth.uid() = user_id);
 
 -- RPC: is caller a member of conversation? (006-style gate)
-create or replace function is_conversation_member(conversation_id uuid, user_id uuid)
+-- Drop first: CREATE OR REPLACE cannot rename input parameters, and the
+-- remote variant was created with p_-prefixed names. DROP + CREATE is safe.
+drop function if exists public.is_conversation_member(uuid, uuid);
+create function public.is_conversation_member(conversation_id uuid, user_id uuid)
 returns boolean
 language sql
 security definer
 stable
 as $$
   select exists (
-    select 1 from conversation_members cm
+    select 1 from public.conversation_members cm
     where cm.conversation_id = conversation_id
       and cm.user_id = user_id
   );
 $$;
 
+grant execute on function public.is_conversation_member(uuid, uuid) to authenticated;
+
 -- RPC for conversations the user belongs to (security definer, 006-style)
-create or replace function my_conversations()
-returns setof conversations
+-- Drop first: CREATE OR REPLACE cannot change return type; the remote
+-- variant's return type has drifted (conversations vs public.conversations).
+drop function if exists public.my_conversations();
+create function public.my_conversations()
+returns setof public.conversations
 language sql
 security definer
 stable
 as $$
-  select c.* from conversations c
-  join conversation_members cm on c.id = cm.conversation_id
+  select c.* from public.conversations c
+  join public.conversation_members cm on c.id = cm.conversation_id
   where cm.user_id = auth.uid()
 $$;
+
+grant execute on function public.my_conversations() to authenticated;

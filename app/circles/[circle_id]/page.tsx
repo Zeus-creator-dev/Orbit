@@ -156,8 +156,10 @@ export default function CircleDetailPage() {
         </div>
       </div>
 
-      {/* Members sidebar for mobile toggle would go here, for now showing compact */}
-      <div className="hidden sm:block sm:w-64 border-r border-border bg-muted/20 overflow-y-auto p-3">
+      {/* Body: members sidebar + messages side by side */}
+      <div className="flex flex-1 min-h-0">
+      {/* Members sidebar (desktop) */}
+      <div className="hidden sm:block sm:w-64 border-r border-border bg-muted/20 overflow-y-auto p-3 shrink-0">
         <h2 className="text-xs font-medium text-foreground mb-2">Members</h2>
         <div className="space-y-1.5">
           {members.map((member) => (
@@ -172,7 +174,7 @@ export default function CircleDetailPage() {
       </div>
 
       {/* Messages area */}
-      <div className="flex-1 flex flex-col">
+      <div className="flex-1 min-w-0 flex flex-col">
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
           {activeMessages.length === 0 ? (
             <div className="flex h-full items-center justify-center">
@@ -238,6 +240,7 @@ export default function CircleDetailPage() {
             <Send className="h-4 w-4" />
           </button>
         </form>
+      </div>
       </div>
     </div>
   );

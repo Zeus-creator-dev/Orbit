@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ConversationList } from "@/app/circles/components/ConversationList";
 import { useConversationMessages } from "@/app/circles/components/useConversationMessages";
 
 export default function MessagesPage() {
+  const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [conversations, setConversations] = useState<
@@ -34,7 +36,7 @@ export default function MessagesPage() {
   }, []);
 
   const loadMessages = useCallback(async (id: string) => {
-    const res = await fetch(`/api/messages?conversation_id=${id}`, { cache: "no-store" });
+    const res = await fetch(`/api/messages/${id}`, { cache: "no-store" });
     if (!res.ok) throw new Error("Failed to load messages");
     const json = await res.json();
     setBaseMessages(json.messages ?? []);
@@ -45,6 +47,12 @@ export default function MessagesPage() {
     let cancelled = false;
     (async () => {
       try {
+        const statusRes = await fetch("/api/onboarding/status", { cache: "no-store" });
+        const status = (await statusRes.json()) as { authenticated: boolean; onboardingCompleted: boolean };
+        if (!status.authenticated || !status.onboardingCompleted) {
+          router.replace(status.authenticated ? "/discover" : "/sign-in");
+          return;
+        }
         setLoading(true);
         await loadConversations();
         if (conversations.length && !activeId) {

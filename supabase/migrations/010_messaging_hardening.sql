@@ -73,7 +73,7 @@ begin
     raise exception 'title too long';
   end if;
 
-  -- Reject self or blocked members up front.
+  -- Reject self or blocked members up front, AND enforce age eligibility.
   foreach v_member in array p_member_ids loop
     if v_member = auth.uid() then
       raise exception 'cannot add yourself';
@@ -81,6 +81,25 @@ begin
     if not conversation_members_allowed(auth.uid(), v_member) then
       raise exception 'blocked user in member list';
     end if;
+    -- Age gating: same age band or both 26+ only (per PRD §9, MSG-01)
+    -- Get age bands from profiles
+    declare
+      v_actor_band text;
+      v_member_band text;
+    begin
+      select age_band into v_actor_band from profiles where id = auth.uid();
+      select age_band into v_member_band from profiles where id = v_member;
+      if v_actor_band is null or v_member_band is null then
+        raise exception 'profile age band not set';
+      elsif v_actor_band != v_member_band then
+        raise exception 'cross-age messaging not allowed: conversation members must be in the same age band';
+      elsif v_actor_band = '26+' and v_member_band = '26+' then
+        -- both adults — allowed (already same band)
+        null;
+      else
+        raise exception 'cross-age messaging not allowed: conversation members must be in the same age band';
+      end if;
+    end;
   end loop;
 
   insert into conversations (circle_id, title)

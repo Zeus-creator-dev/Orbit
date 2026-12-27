@@ -123,6 +123,7 @@ alter table circles
   add column if not exists conversation_prompts text[];
 
 drop policy if exists circles_select_demo on circles;
+drop policy if exists "circles_select_authenticated" on circles;
 
 create policy "circles_select_authenticated" on circles
   for select to authenticated
@@ -156,6 +157,8 @@ $$;
 
 revoke execute on function public.circle_join_allowed(uuid, uuid) from anon;
 grant execute on function public.circle_join_allowed(uuid, uuid) to authenticated;
+
+drop policy if exists "circle_members_insert_eligible" on circle_members;
 
 create policy "circle_members_insert_eligible" on circle_members
   for insert to authenticated

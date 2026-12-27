@@ -146,8 +146,8 @@ export default function DiscoverPage() {
       if (!res.ok) throw new Error(await res.json().then((j) => j.error ?? "Request failed").catch(() => "Request failed"));
       const json = (await res.json()) as { students: DiscoverStudent[] };
       setStudents(json.students ?? []);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
       setLoading(false);
     }
@@ -173,8 +173,8 @@ export default function DiscoverPage() {
       if (!res.ok) throw new Error(await res.json().then((j) => j.error ?? "Request failed").catch(() => "Request failed"));
       const json = (await res.json()) as { circles: Circle[] };
       setCircles(json.circles ?? []);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load circles.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load circles.");
     } finally {
       setCirclesLoading(false);
     }
@@ -208,8 +208,8 @@ export default function DiscoverPage() {
         const json = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(json.error ?? "Could not update the connection.");
         await loadStudents();
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Could not update the connection.");
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not update the connection.");
       } finally {
         setPending((prev) => {
           const next = new Set(prev);
@@ -220,6 +220,26 @@ export default function DiscoverPage() {
     },
     [loadStudents]
   );
+
+  /** Open a direct conversation with a connected user. */
+  const openMessage = useCallback(async (targetId: string) => {
+    try {
+      const res = await fetch("/api/conversations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ member_ids: [targetId] }),
+      });
+      if (!res.ok) {
+        const json = await res.json();
+        alert(json.error ?? "Could not start conversation.");
+        return;
+      }
+      const conv = await res.json();
+      window.open(`/messages/${conv.id}`, "_blank");
+    } catch (e) {
+      alert("Could not start conversation.");
+    }
+  }, []);
 
   const joinCircle = useCallback(async (circleId: string) => {
     setCircleBusy((prev) => new Set(prev).add(circleId));
@@ -239,8 +259,8 @@ export default function DiscoverPage() {
       );
       // Navigate to the circle's chat page
       router.push(`/circles/${circleId}`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not join the circle.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not join the circle.");
     } finally {
       setCircleBusy((prev) => {
         const next = new Set(prev);
@@ -541,6 +561,7 @@ export default function DiscoverPage() {
                       busy={pending.has(s.id)}
                       onConnect={() => act("connect", s.id)}
                       onAccept={() => act("accept", s.id)}
+                      onMessage={() => openMessage(s.id)}
                       showMatch={tab === "orbit"}
                     />
                   ))}

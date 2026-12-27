@@ -58,6 +58,7 @@ export function ProfileCard({
   busy,
   onConnect,
   onAccept,
+  onMessage,
   showMatch = false,
 }: {
   student: DiscoverStudent;
@@ -65,6 +66,8 @@ export function ProfileCard({
   busy: boolean;
   onConnect: () => void;
   onAccept: () => void;
+  /** Open a direct conversation with this student (when connected). */
+  onMessage?: () => void;
   /** Show the "why recommended" line + match score (Find Your Orbit). */
   showMatch?: boolean;
 }) {
@@ -91,8 +94,8 @@ export function ProfileCard({
         );
       case "connected":
         return (
-          <Button type="button" variant="secondary" disabled className="h-8 px-4 text-xs">
-            Connected
+          <Button type="button" onClick={onMessage} className="h-8 px-4 text-xs">
+            Chat
           </Button>
         );
       case "requested_you":
