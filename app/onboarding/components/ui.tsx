@@ -10,27 +10,14 @@ import {
   EyeOff,
   Lock,
   ShieldCheck,
+  Users,
+  Globe,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/app/components/ui/utils";
 
-/**
- * Orbit onboarding — shared UI kit.
- *
- * Design language: warm off-white ground, ink (#242923) as the confident
- * interactive fill (buttons, selected chips), muted sage reserved for
- * state (progress, focus rings, selected tints). Restrained, spacious,
- * Linear-grade calm without the cold blue.
- */
-
-/** Consistent visible focus for every control. */
 export const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
-/* ------------------------------------------------------------------ */
-/* Brand                                                               */
-/* ------------------------------------------------------------------ */
-
-/** The Orbit mark: a ring with a satellite on the path. */
 export function OrbitMark({ className }: { className?: string }) {
   return (
     <svg
@@ -58,10 +45,6 @@ export function BrandMark({ withWordmark = true, className }: { withWordmark?: b
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Surfaces                                                            */
-/* ------------------------------------------------------------------ */
-
 export function Card({
   className,
   children,
@@ -72,7 +55,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-3xl border border-border bg-card p-6 shadow-[0_1px_2px_rgba(36,41,35,0.04),0_8px_24px_-12px_rgba(36,41,35,0.12)] sm:p-8",
+        "rounded-xl border border-border bg-card p-5 sm:p-7 shadow-[0_1px_2px_rgba(26,30,26,0.04),0_8px_24px_-12px_rgba(26,30,26,0.10)]",
         className,
       )}
     >
@@ -90,7 +73,6 @@ export function StepHeading({
   eyebrow: string;
   title: string;
   description?: string;
-  /** Marks the step as skippable (Step 7). */
   optional?: boolean;
 }) {
   return (
@@ -115,10 +97,6 @@ export function StepHeading({
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Buttons                                                             */
-/* ------------------------------------------------------------------ */
-
 export function Spinner({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className={cn("h-4 w-4 animate-spin", className)}>
@@ -128,8 +106,6 @@ export function Spinner({ className }: { className?: string }) {
   );
 }
 
-type ButtonVariant = "primary" | "secondary" | "ghost";
-
 export function Button({
   variant = "primary",
   className,
@@ -137,19 +113,17 @@ export function Button({
   children,
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: ButtonVariant;
-  /** Shows an inline spinner and disables the button. */
+  variant?: "primary" | "secondary" | "ghost";
   loading?: boolean;
 }) {
   const base = cn(
     "inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60",
     focusRing,
   );
-  const variants: Record<ButtonVariant, string> = {
-    // Ink: the confident primary action.
-    primary: "bg-foreground text-background hover:bg-foreground/90",
-    secondary: "border border-border bg-background text-foreground hover:bg-muted",
-    ghost: "text-foreground hover:bg-muted",
+  const variants: Record<string, string> = {
+    primary: "bg-ink text-background hover:bg-ink/90",
+    secondary: "border border-border bg-background text-ink hover:bg-muted",
+    ghost: "text-ink hover:bg-muted",
   };
   return (
     <button
@@ -163,10 +137,6 @@ export function Button({
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Form primitives                                                     */
-/* ------------------------------------------------------------------ */
-
 export function Field({
   label,
   hint,
@@ -177,7 +147,6 @@ export function Field({
   label: string;
   hint?: string;
   htmlFor?: string;
-  /** Inline field-level error (text, not colour alone). */
   error?: string | null;
   children: React.ReactNode;
 }) {
@@ -265,7 +234,7 @@ export function Checkbox({
         aria-hidden="true"
         className={cn(
           "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors",
-          checked ? "border-foreground bg-foreground text-background" : "border-input bg-background",
+          checked ? "border-foreground bg-ink text-background" : "border-input bg-background",
         )}
       >
         {checked ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : null}
@@ -296,11 +265,6 @@ export function Select({
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Selection primitives                                                */
-/* ------------------------------------------------------------------ */
-
-/** Small selectable pill — interests / skills / projects tags. */
 export function Chip({
   selected,
   onToggle,
@@ -321,7 +285,7 @@ export function Chip({
         "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm transition-colors",
         focusRing,
         selected
-          ? "border-foreground bg-foreground text-background"
+          ? "border-foreground bg-ink text-background"
           : "border-border bg-background text-foreground hover:border-muted-700/40 hover:bg-accent/50",
         className,
       )}
@@ -332,7 +296,6 @@ export function Chip({
   );
 }
 
-/** Large tap-target option row/card — age bands, ambitions, visibility. */
 export function OptionCard({
   selected,
   onSelect,
@@ -354,10 +317,10 @@ export function OptionCard({
       aria-pressed={selected}
       onClick={onSelect}
       className={cn(
-        "flex w-full items-start gap-3 rounded-2xl border p-4 text-left transition-colors",
+        "flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors",
         focusRing,
         selected
-          ? "border-foreground bg-accent/60"
+          ? "border-ink bg-accent/60"
           : "border-border bg-background hover:border-muted-700/40 hover:bg-accent/40",
         className,
       )}
@@ -366,7 +329,7 @@ export function OptionCard({
         <span
           className={cn(
             "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors",
-            selected ? "bg-foreground text-background" : "bg-accent text-foreground",
+            selected ? "bg-ink text-background" : "bg-accent text-foreground",
           )}
           aria-hidden="true"
         >
@@ -381,7 +344,7 @@ export function OptionCard({
         aria-hidden="true"
         className={cn(
           "mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
-          selected ? "border-foreground bg-foreground text-background" : "border-input bg-background",
+          selected ? "border-foreground bg-ink text-background" : "border-input bg-background",
         )}
       >
         {selected ? <Check className="h-3 w-3" strokeWidth={3.5} /> : null}
@@ -410,16 +373,16 @@ export function Toggle({
       aria-checked={checked}
       onClick={() => onChange(!checked)}
       className={cn(
-        "flex w-full items-center gap-3 rounded-2xl border p-4 text-left transition-colors",
+        "flex w-full items-center gap-3 rounded-xl border p-4 text-left transition-colors",
         focusRing,
-        checked ? "border-foreground/25 bg-accent/40" : "border-border bg-background hover:bg-accent/30",
+        checked ? "border-ink/25 bg-accent/40" : "border-border bg-background hover:bg-accent/30",
       )}
     >
       {icon ? (
         <span
           className={cn(
             "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
-            checked ? "bg-foreground text-background" : "bg-accent text-foreground",
+            checked ? "bg-ink text-background" : "bg-accent text-foreground",
           )}
           aria-hidden="true"
         >
@@ -434,7 +397,7 @@ export function Toggle({
         aria-hidden="true"
         className={cn(
           "relative h-6 w-10 shrink-0 rounded-full transition-colors",
-          checked ? "bg-foreground" : "bg-muted-300",
+          checked ? "bg-ink" : "bg-muted-300",
         )}
       >
         <span
@@ -448,11 +411,6 @@ export function Toggle({
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Notes & feedback                                                    */
-/* ------------------------------------------------------------------ */
-
-/** Soft callout for privacy / reassurance copy. */
 export function InfoNote({
   icon,
   children,
@@ -470,7 +428,7 @@ export function InfoNote({
   return (
     <div
       className={cn(
-        "flex items-start gap-2.5 rounded-2xl border border-border bg-muted/50 p-4 text-xs leading-relaxed text-muted-700",
+        "flex items-start gap-2.5 rounded-xl border border-border bg-muted/50 p-4 text-xs leading-relaxed text-muted-700",
         className,
       )}
     >
@@ -480,23 +438,18 @@ export function InfoNote({
   );
 }
 
-/** Server / validation error banner. Text is the message, never colour alone. */
 export function ErrorNote({ children }: { children: React.ReactNode }) {
   if (!children) return null;
   return (
     <div
       role="alert"
-      className="flex items-start gap-2.5 rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"
+      className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"
     >
       <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
       <p>{children}</p>
     </div>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/* Step footer — one consistent Back / Skip / Continue bar            */
-/* ------------------------------------------------------------------ */
 
 export function StepFooter({
   onBack,
@@ -513,7 +466,6 @@ export function StepFooter({
   continueLabel?: string;
   saving?: boolean;
   continueDisabled?: boolean;
-  /** When provided, renders an explicit optional-skip affordance. */
   skipLabel?: string;
   onSkip?: () => void;
   hideBack?: boolean;
@@ -545,3 +497,97 @@ export function StepFooter({
     </footer>
   );
 }
+
+export function ProgressIndicator({
+  currentStep,
+  completedSteps,
+  className,
+}: {
+  currentStep: number;
+  completedSteps: number[];
+  className?: string;
+}) {
+  return (
+    <div className={cn("flex items-center gap-2", className)}>
+      {Array.from({ length: 9 }).map((_, i) => {
+        const step = i + 1;
+        const isCompleted = completedSteps.includes(step);
+        const isCurrent = step === currentStep;
+        return (
+          <div
+            key={step}
+            className={cn(
+              "h-1.5 flex-1 rounded-full transition-colors",
+              isCompleted ? "bg-ink" : isCurrent ? "bg-ink/40" : "bg-border",
+            )}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+export function CatalogMultiSelect({
+  label,
+  items,
+  selected,
+  onChange,
+  className,
+}: {
+  label: string;
+  items: string[];
+  selected: string[];
+  onChange: (selected: string[]) => void;
+  className?: string;
+}) {
+  return (
+    <div className={cn("space-y-2", className)}>
+      <p className="text-sm font-medium text-foreground">{label}</p>
+      <div className="flex flex-wrap gap-2">
+        {items.map((item) => {
+          const isSelected = selected.includes(item);
+          return (
+            <Chip
+              key={item}
+              selected={isSelected}
+              onToggle={() => {
+                if (isSelected) {
+                  onChange(selected.filter((s) => s !== item));
+                } else {
+                  onChange([...selected, item]);
+                }
+              }}
+            >
+              {item}
+            </Chip>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function CompletionScreen({ onContinue }: { onContinue: () => void }) {
+  return (
+    <div className="flex flex-col items-center text-center py-8">
+      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-ink text-background mb-6">
+        <Check className="h-8 w-8" strokeWidth={2.5} />
+      </div>
+      <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+        You&apos;re in!
+      </h2>
+      <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
+        Your profile is set up and ready to go. Start exploring students around the world.
+      </p>
+      <Button type="button" onClick={onContinue} className="mt-8">
+        Enter Orbit
+      </Button>
+    </div>
+  );
+}
+
+export function ProfilePage() {
+  return null;
+}
+
+export { Users, Globe };

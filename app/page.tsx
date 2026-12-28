@@ -1,19 +1,27 @@
+import Link from "next/link";
+import { Button } from "@/app/components/ui/Button";
+import { BrandMark } from "@/app/onboarding/components/ui";
+
 export default function HomePage() {
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen py-12 px-4">
-      <h1 className="text-4xl font-bold text-center mb-6">
-        Welcome to Orbit
-      </h1>
-      <p className="text-lg text-center text-muted-foreground mb-8 max-w-md">
-        Discover students beyond your immediate surroundings. Find peers with shared interests, ambitions, and projects.
-      </p>
-      <div className="flex gap-4">
-        <a href="/onboarding" className="rounded-md bg-primary px-5 py-3 text-sm font-medium text-background shadow hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
-          Get Started
-        </a>
-        <a href="/sign-in" className="rounded-md border px-5 py-3 text-sm font-medium hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
-          Sign In
-        </a>
+    <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
+      <div className="flex w-full max-w-md flex-col items-center text-center py-8">
+        <BrandMark className="h-12 w-12" />
+        <h1 className="mt-4 text-3xl font-bold text-foreground">
+          Welcome to Orbit
+        </h1>
+        <p className="mt-3 max-w-sm text-sm text-muted-foreground">
+          Discover students around the world who share your interests,
+          ambitions, and projects.
+        </p>
+        <div className="mt-6 flex w-full gap-3 justify-center">
+          <Button asChild>
+            <Link href="/onboarding">Get Started</Link>
+          </Button>
+          <Button asChild variant="secondary">
+            <Link href="/sign-in">Sign In</Link>
+          </Button>
+        </div>
       </div>
     </div>
   );

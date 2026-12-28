@@ -5,17 +5,14 @@ import { useRouter } from "next/navigation";
 import {
   Card,
   StepHeading,
-  Button,
   Field,
   TextInput,
+  PasswordInput,
   ErrorNote,
 } from "@/app/onboarding/components/ui";
-import { cn } from "@/lib/utils";
+import { ShieldCheck } from "lucide-react";
+import { Button } from "@/app/components/ui";
 
-/**
- * Standalone sign-in. On success, routes the user to the correct place:
- * /discover if onboarding is already done, otherwise /onboarding to resume.
- */
 export default function SignInPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -38,7 +35,6 @@ export default function SignInPage() {
         setBusy(false);
         return;
       }
-      // Decide where to land based on onboarding progress.
       const statusRes = await fetch("/api/onboarding/status", { cache: "no-store" });
       const status = (await statusRes.json()) as {
         onboardingCompleted: boolean;
@@ -52,9 +48,18 @@ export default function SignInPage() {
   };
 
   return (
-    <div className="w-full max-w-md mx-auto py-8 px-4">
-      <Card>
-        <StepHeading eyebrow="Orbit" title="Sign in" description="Welcome back. Sign in to continue." />
+    <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4 sm:p-8">
+      <Card className="w-full max-w-md">
+        <div className="flex flex-col items-center text-center py-8 sm:py-10">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-accent mb-4">
+            <ShieldCheck className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <StepHeading
+            eyebrow="Orbit"
+            title="Welcome back"
+            description="Sign in to continue your journey."
+          />
+        </div>
 
         <div className="space-y-4">
           <Field label="Email" htmlFor="signin-email">
@@ -68,7 +73,7 @@ export default function SignInPage() {
             />
           </Field>
           <Field label="Password" htmlFor="signin-password">
-            <TextInput
+            <PasswordInput
               id="signin-password"
               type="password"
               autoComplete="current-password"
@@ -79,24 +84,30 @@ export default function SignInPage() {
           </Field>
         </div>
 
-        {error ? <div className="mt-4"><ErrorNote>{error}</ErrorNote></div> : null}
+        {error ? (
+          <div className="mt-4"><ErrorNote>{error}</ErrorNote></div>
+        ) : null}
 
-        <div className={cn("mt-8 flex items-center justify-between gap-3")}>
-          <a href="/" className="text-sm font-medium text-foreground hover:text-primary">
+        <div className="mt-8 flex items-center justify-between gap-3">
+          <a href="/" className="text-sm font-medium text-muted-foreground hover:text-foreground">
             Home
           </a>
           <Button
             type="button"
             onClick={submit}
             disabled={busy || !email || !password}
+            className="w-auto"
           >
             {busy ? "Signing in…" : "Sign in"}
           </Button>
         </div>
 
-        <p className="mt-6 text-center text-sm text-muted-foreground">
+        <p className="mt-8 text-center text-sm text-muted-foreground">
           New to Orbit?{" "}
-          <a href="/onboarding" className="font-medium text-foreground hover:text-primary">
+          <a
+            href="/onboarding"
+            className="font-medium text-foreground hover:text-primary"
+          >
             Create an account
           </a>
         </p>
@@ -104,3 +115,4 @@ export default function SignInPage() {
     </div>
   );
 }
+
