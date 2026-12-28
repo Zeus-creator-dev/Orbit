@@ -11,14 +11,11 @@ import {
   Search,
   Users,
 } from "lucide-react";
-import {
-  Button,
-  ErrorNote,
-  InfoNote,
-  Select,
-  TextInput,
-  BrandMark,
-} from "@/app/onboarding/components/ui";
+import { ErrorNote, InfoNote, Select, TextInput, BrandMark } from "@/app/onboarding/components/ui";
+import { Button } from "@/app/components/ui/Button";
+
+
+import { Skeleton } from "@/app/components/ui/Skeleton";
 import { cn } from "@/lib/utils";
 import { COUNTRIES } from "@/lib/countries";
 import { centroidFor } from "@/lib/geo";
@@ -296,8 +293,31 @@ export default function DiscoverPage() {
 
   if (!ready || (loading && students.length === 0 && tab !== "circles" && tab !== "mine" && tab !== "elsewhere")) {
     return (
-      <div className="w-full max-w-2xl mx-auto py-16 px-4">
-        <p className="text-sm text-muted-foreground text-center">Loading Orbit…</p>
+      <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
+        <div className="mb-8 flex items-center justify-between">
+          <BrandMark />
+          <Skeleton className="h-8 w-24 rounded-full" />
+        </div>
+        <div className="mb-6 flex gap-2">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-9 w-28 rounded-full" />
+          ))}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="space-y-3 rounded-2xl border border-border bg-card p-5">
+              <div className="flex items-center gap-3">
+                <Skeleton className="h-11 w-11 rounded-full" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-3 w-1/2 rounded-lg" />
+                  <Skeleton className="h-3 w-1/3 rounded-lg" />
+                </div>
+              </div>
+              <Skeleton className="h-3 w-full rounded-lg" />
+              <Skeleton className="h-3 w-4/5 rounded-lg" />
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -372,7 +392,6 @@ export default function DiscoverPage() {
             <div className="w-full space-y-4 lg:col-span-7">
               <ElsewhereGlobe
                 countries={globe?.countries ?? []}
-                arcs={globe?.arcs ?? []}
                 flyTo={
                   flyTo ? { lat: flyTo[0], lng: flyTo[1] } : null
                 }

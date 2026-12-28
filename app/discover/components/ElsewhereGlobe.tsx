@@ -30,9 +30,10 @@ export interface ElsewhereGlobeHandle {
 
 /**
  * The Elsewhere 3D globe (PRD §7.1–§7.3): a slowly spinning off-white globe
- * with black country outlines and a camera fly-to for search. The globe is a viewer — it renders reference
- * geometry and the aggregate labels the API already computed; it never
- * plots individual users or their locations (PRD §8).
+ * with black country outlines and a camera fly-to for search.
+ * The globe is a viewer — it renders reference geometry and the aggregate labels
+ * the API already computed; it never plots individual users or their locations
+ * (PRD §8).
  *
  * Look: the base sphere is disabled (`showGlobe: false`); the globe is drawn
  * entirely by the off-white country polygons with charcoal outlines, so it
