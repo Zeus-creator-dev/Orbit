@@ -42,7 +42,7 @@ function AvatarImage({
   className,
 }: { src: string; name?: string | undefined; className?: string }) {
   const [imgOk, setImgOk] = React.useState(true);
-  return (
+  return imgOk ? (
     <img
       src={src}
       alt=""
@@ -54,6 +54,8 @@ function AvatarImage({
       )}
       onError={() => setImgOk(false)}
     />
+  ) : (
+    <AvatarFallback name={name} className={className} />
   );
 }
 

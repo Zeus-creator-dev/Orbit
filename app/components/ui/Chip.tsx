@@ -36,8 +36,8 @@ export function Chip({
 }
 
 export function ChipGroup({
-  value,
-  onChange,
+  value: _value,
+  onChange: _onChange,
   children,
 }: {
   value: string;

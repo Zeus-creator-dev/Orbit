@@ -18,7 +18,7 @@ export function TooltipProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const [isOpen] = React.useState(false);
+  const [isOpen, setIsOpen] = React.useState(false);
   return (
     <TooltipContext.Provider value={{ isOpen, onOpenChange: setIsOpen }}>
       {children}
@@ -66,13 +66,10 @@ export function Tooltip({
   children: React.ReactNode;
   content: string;
 }) {
-  const [isOpen] = React.useState(false);
   return (
     <TooltipProvider>
-      <TooltipTrigger>
-        {children}
-        {isOpen && <TooltipContent>{content}</TooltipContent>}
-      </TooltipTrigger>
+      <TooltipTrigger>{children}</TooltipTrigger>
+      <TooltipContent>{content}</TooltipContent>
     </TooltipProvider>
   );
 }
