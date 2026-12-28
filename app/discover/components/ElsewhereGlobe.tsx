@@ -3,7 +3,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ComponentType, type MutableRefObject } from "react";
 import dynamic from "next/dynamic";
 import type { GlobeMethods, GlobeProps } from "react-globe.gl";
-import type { CountryStat, Arc } from "@/app/api/elsewhere/route";
+import type { CountryStat } from "@/app/api/elsewhere/route";
 
 // The globe bundle pulls in Three.js/WebGL, so it must never run during SSR.
 const Globe = dynamic(() => import("react-globe.gl"), {
@@ -16,7 +16,6 @@ const GlobeC = Globe as unknown as GlobeComponent;
 
 export interface ElsewhereGlobeProps {
   countries: CountryStat[];
-  arcs: Arc[];
   /** Fly the camera to {lat, lng} when this changes (PRD §7.2). */
   flyTo: { lat: number; lng: number } | null;
   /** ISO code of the selected country: highlighted like a hover, spin pauses. */
@@ -31,8 +30,7 @@ export interface ElsewhereGlobeHandle {
 
 /**
  * The Elsewhere 3D globe (PRD §7.1–§7.3): a slowly spinning off-white globe
- * with black country outlines, restrained aggregate connection arcs and a
- * camera fly-to for search. The globe is a viewer — it renders reference
+ * with black country outlines and a camera fly-to for search. The globe is a viewer — it renders reference
  * geometry and the aggregate labels the API already computed; it never
  * plots individual users or their locations (PRD §8).
  *
@@ -41,7 +39,7 @@ export interface ElsewhereGlobeHandle {
  * reads as an outlined globe floating on the page background.
  */
 export const ElsewhereGlobe = forwardRef<ElsewhereGlobeHandle, ElsewhereGlobeProps>(
-  function ElsewhereGlobe({ arcs, flyTo, selectedCode, onCountrySelect, onReturnToGlobal }, ref) {
+  function ElsewhereGlobe({ flyTo, selectedCode, onCountrySelect, onReturnToGlobal }, ref) {
     const containerRef = useRef<HTMLDivElement>(null);
     const globeRef = useRef<GlobeMethods | undefined>(undefined);
     const [dimensions, setDimensions] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
@@ -131,17 +129,6 @@ export const ElsewhereGlobe = forwardRef<ElsewhereGlobeHandle, ElsewhereGlobePro
                 const code = (p as { properties?: { ISO_A2?: string } } | undefined)?.properties?.ISO_A2;
                 if (code && code !== "-99") onCountrySelect(code);
               }}
-              arcsData={arcs}
-              arcStartLat={(d) => (d as Arc).from.lat}
-              arcStartLng={(d) => (d as Arc).from.lng}
-              arcEndLat={(d) => (d as Arc).to.lat}
-              arcEndLng={(d) => (d as Arc).to.lng}
-              arcColor={() => ["#242923", "#A6B49D"]}
-              arcDashLength={0.35}
-              arcDashGap={0.2}
-              arcDashAnimateTime={4000}
-              arcAltitude={0.18}
-              arcsTransitionDuration={0}
             />
           </div>
         ) : null}
