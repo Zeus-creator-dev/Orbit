@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Globe2, MapPin, Users, Network, Eye, EyeOff } from "lucide-react";
+import { Globe2, MapPin, Users, EyeOff } from "lucide-react";
 import {
   Card,
   StepHeading,
@@ -17,8 +17,6 @@ interface Prefs {
   discover_local: boolean;
   discover_global: boolean;
   profile_visibility: "public" | "connections_only";
-  discover_communities: boolean;
-  discover_circles: boolean;
 }
 
 function GroupLabel({ children }: { children: ReactNode }) {
@@ -32,9 +30,8 @@ function GroupLabel({ children }: { children: ReactNode }) {
 /**
  * Step 8 — Discovery preferences.
  *
- * All five fields are required by discoveryPreferencesSchema, so every one is
- * sent on save (with sensible defaults pre-selected). Location here is broad
- * only (country / optional city/region set in step 4) — no GPS, no live
+ * Two fields: where to look and who can see you. Location is broad only
+ * (country / optional city/region set in step 4) — no GPS, no live
  * location, ever.
  */
 export function Step8Discovery({ onSave, onBack, saving, error }: StepProps) {
@@ -42,8 +39,6 @@ export function Step8Discovery({ onSave, onBack, saving, error }: StepProps) {
     discover_local: true,
     discover_global: true,
     profile_visibility: "public",
-    discover_communities: false,
-    discover_circles: false,
   });
 
   const set = <K extends keyof Prefs>(key: K, value: Prefs[K]) =>
@@ -99,24 +94,6 @@ export function Step8Discovery({ onSave, onBack, saving, error }: StepProps) {
               onClick={() => set("profile_visibility", "connections_only")}
             />
           </div>
-        </div>
-
-        <div className="space-y-2.5">
-          <GroupLabel>Explore</GroupLabel>
-          <Toggle
-            icon={<Network className="h-4.5 w-4.5" />}
-            label="Communities"
-            description="See groups you can join based on your interests."
-            checked={prefs.discover_communities}
-            onChange={(v) => set("discover_communities", v)}
-          />
-          <Toggle
-            icon={<Eye className="h-4.5 w-4.5" />}
-            label="Circles"
-            description="Get suggestions for small circles to explore."
-            checked={prefs.discover_circles}
-            onChange={(v) => set("discover_circles", v)}
-          />
         </div>
 
         <InfoNote icon="lock">
@@ -189,3 +166,4 @@ function VisibilityOption({
     </button>
   );
 }
+

@@ -54,7 +54,7 @@ export function ElsewherePanel({ country, students, onConnect, onAccept, pending
   ];
 
   return (
-    <div className="rounded-2xl border border-border bg-background p-4">
+    <div>
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-foreground">

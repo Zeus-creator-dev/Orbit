@@ -1,52 +1,58 @@
 "use client";
 
 import * as React from "react";
+import { cn } from "@/lib/utils";
 import { Spinner } from "./Spinner";
-import { cn, focusRing } from "./utils";
 
-type ButtonVariant = "primary" | "secondary" | "ghost" | "destructive";
+const buttonVariants = cn(
+  "inline-flex items-center justify-center gap-2 rounded-full font-medium text-sm transition-colors",
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+  "disabled:pointer-events-none disabled:opacity-60",
+  "[&_svg]:pointer-events-none [&_svg]:h-4 [&_svg]:w-4 [&_svg]:shrink-0"
+);
 
-export function Button({
-  variant = "primary",
-  className,
-  loading,
-  disabled,
-  children,
-  asChild,
-  ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: ButtonVariant;
+const variantStyles = {
+  primary: "bg-foreground text-background hover:bg-foreground/90",
+  secondary: "border border-border bg-background text-foreground hover:bg-muted",
+  ghost: "text-foreground hover:bg-muted",
+  destructive: "bg-destructive text-background hover:bg-destructive/90",
+};
+
+const sizeStyles = {
+  sm: "h-8 px-3.5 text-xs",
+  md: "h-10 px-5",
+  lg: "h-12 px-6 text-sm",
+};
+
+export interface ButtonProps
+  extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: "primary" | "secondary" | "ghost" | "destructive";
+  size?: "sm" | "md" | "lg";
   loading?: boolean;
-  asChild?: boolean;
-}) {
-  const base = "inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 py-2 text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50";
-  const variants: Record<ButtonVariant, string> = {
-    primary: "bg-ink text-background hover:bg-ink/90",
-    secondary: "border border-border bg-background text-ink hover:bg-muted",
-    ghost: "text-ink hover:bg-muted",
-    destructive: "border border-destructive/30 text-destructive hover:bg-destructive/5 hover:text-destructive",
-  };
-
-  if (asChild) {
-    const child = React.Children.only(children) as React.ReactElement;
-    return React.cloneElement(child, {
-      className: cn(
-        base,
-        variants[variant],
-        className,
-        child.props.className,
-      ),
-    });
-  }
-
-  return (
-    <button
-      className={cn(base, focusRing, variants[variant], className)}
-      disabled={disabled || loading}
-      {...props}
-    >
-      {loading ? <Spinner /> : null}
-      {children}
-    </button>
-  );
 }
+
+const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
+  ({ className, variant = "primary", size = "md", loading, disabled, children, ...props }, ref) => {
+    const isDisabled = disabled || loading;
+
+    return (
+      <button
+        className={cn(
+          buttonVariants,
+          variantStyles[variant],
+          sizeStyles[size],
+          className
+        )}
+        ref={ref}
+        disabled={isDisabled}
+        {...props}
+      >
+        {loading ? <Spinner className="h-4 w-4" /> : null}
+        {children}
+      </button>
+    );
+  }
+);
+Button.displayName = "Button";
+
+export { Button, variantStyles, sizeStyles };

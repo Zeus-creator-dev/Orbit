@@ -1,82 +1,134 @@
 "use client";
 
 import * as React from "react";
-import { ChevronRight } from "lucide-react";
-import { cn } from "./utils";
+import { cn } from "@/lib/utils";
 
-export function SideNav({
-  className,
-}: { className?: string }) {
-  return (
-    <aside className={cn("hidden lg:flex lg:w-64 flex-col border-r border-border bg-card", className)}>
-      <div className="flex flex-col gap-1.5 p-4">
-        <nav className="space-y-1">
-          <a href="/discover" className="flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-medium text-ink bg-accent">
-            <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-[10px]">D</span>
-            Discover
-          </a>
-          <a href="/messages" className="flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted">
-            <span className="w-5 h-5 rounded-full bg-muted text-muted-foreground flex items-center justify-center text-[10px]">M</span>
-            Messages
-          </a>
-          <a href="/circles" className="flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted">
-            <span className="w-5 h-5 rounded-full bg-muted text-muted-foreground flex items-center justify-center text-[10px]">C</span>
-            Circles
-          </a>
-        </nav>
-        <div className="mt-auto border-t border-border pt-4">
-          <a href="/onboarding?review=1" className="flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-medium text-ink hover:bg-muted">
-            Profile
-          </a>
-        </div>
-      </div>
+export interface SideNavProps extends React.HTMLAttributes<HTMLDivElement> {
+  children: React.ReactNode;
+  className?: string;
+}
+
+export const SideNav = React.forwardRef<HTMLDivElement, SideNavProps>(
+  ({ className, children, ...props }, ref) => (
+    <aside
+      ref={ref}
+      className={cn(
+        "fixed inset-y-0 left-0 z-[40] w-64 border-r border-border bg-card shadow-sm",
+        className
+      )}
+      {...props}
+    >
+      {children}
     </aside>
-  );
+  )
+);
+SideNav.displayName = "SideNav";
+
+export interface SideNavHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
+  children: React.ReactNode;
+  className?: string;
 }
 
-export function SideNavHeader({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("flex items-center gap-2 p-4", className)}>{children}</div>;
-}
-export function SideNavContent({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("flex-1 space-y-1 p-4", className)}>{children}</div>;
-}
-export function SideNavGroup({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
-  return (
-    <div className={cn("space-y-1 px-3 py-2", className)}>
-      <h3 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</h3>
+export const SideNavHeader = React.forwardRef<HTMLDivElement, SideNavHeaderProps>(
+  ({ className, children, ...props }, ref) => (
+    <div
+      ref={ref}
+      className={cn("flex items-center gap-2 px-6 py-5", className)}
+      {...props}
+    >
       {children}
     </div>
-  );
+  )
+);
+SideNavHeader.displayName = "SideNavHeader";
+
+export interface SideNavContentProps extends React.HTMLAttributes<HTMLDivElement> {
+  children: React.ReactNode;
+  className?: string;
 }
-export function SideNavItem({
-  active,
-  href,
-  children,
-  className,
-}: { active?: boolean; href?: string; children: React.ReactNode; className?: string }) {
-  const LinkComponent = href ? React.forwardRef(function LinkComp(props: any, ref: any) {
-    return React.createElement("a", { ...props, ref, href });
-  }) : React.forwardRef(function DivComp(props: any, ref: any) {
-    return React.createElement("button", { ...props, ref, type: "button" });
-  });
-  return (
-    <LinkComponent
-      className={cn(
-        "flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors",
-        active ? "bg-accent text-ink" : "text-muted-foreground hover:bg-muted",
-        className,
-      )}
-    >
-      <span className="w-5 h-5 rounded-full bg-muted text-muted-foreground flex items-center justify-center text-[10px]">
-        <ChevronRight className="h-3 w-3" />
-      </span>
+
+export const SideNavContent = React.forwardRef<HTMLDivElement, SideNavContentProps>(
+  ({ className, children, ...props }, ref) => (
+    <div ref={ref} className={cn("flex-1 px-4 py-4", className)} {...props}>
       {children}
-    </LinkComponent>
-  );
+    </div>
+  )
+);
+SideNavContent.displayName = "SideNavContent";
+
+export interface SideNavGroupProps extends React.HTMLAttributes<HTMLDivElement> {
+  children: React.ReactNode;
+  className?: string;
+  label?: string;
 }
-export function SideNavSection({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("space-y-1 px-3 py-2", className)}>{children}</div>;
+
+export const SideNavGroup = React.forwardRef<HTMLDivElement, SideNavGroupProps>(
+  ({ className, label, children, ...props }, ref) => (
+    <div ref={ref} className={cn("space-y-1 px-3 mb-4", className)} {...props}>
+      {label ? (
+        <h3 className="mb-2 px-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          {label}
+        </h3>
+      ) : null}
+      {children}
+    </div>
+  )
+);
+SideNavGroup.displayName = "SideNavGroup";
+
+export interface SideNavItemProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  children: React.ReactNode;
+  className?: string;
+  active?: boolean;
+  disabled?: boolean;
 }
-export function SideNavFooter({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("border-t border-border pt-4 px-4", className)}>{children}</div>;
+
+export const SideNavItem = React.forwardRef<HTMLButtonElement, SideNavItemProps>(
+  ({ children, className, active, disabled, ...props }, ref) => (
+    <button
+      ref={ref}
+      type="button"
+      disabled={disabled}
+      aria-selected={active}
+      className={cn(
+        "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        disabled ? "text-muted-foreground pointer-events-none" : "text-foreground hover:bg-muted",
+        active ? "bg-accent/60 text-foreground" : "bg-transparent",
+        className
+      )}
+      {...props}
+    >
+      {children}
+    </button>
+  )
+);
+SideNavItem.displayName = "SideNavItem";
+
+export interface SideNavSectionProps extends React.HTMLAttributes<HTMLDivElement> {
+  children: React.ReactNode;
+  className?: string;
 }
+
+export const SideNavSection = React.forwardRef<HTMLDivElement, SideNavSectionProps>(
+  ({ className, children, ...props }, ref) => (
+    <div ref={ref} className={cn("space-y-1 px-3", className)} {...props}>
+      {children}
+    </div>
+  )
+);
+SideNavSection.displayName = "SideNavSection";
+
+export interface SideNavFooterProps extends React.HTMLAttributes<HTMLDivElement> {
+  children: React.ReactNode;
+  className?: string;
+}
+
+export const SideNavFooter = React.forwardRef<HTMLDivElement, SideNavFooterProps>(
+  ({ className, children, ...props }, ref) => (
+    <div ref={ref} className={cn("px-6 py-4 border-t border-border", className)} {...props}>
+      {children}
+    </div>
+  )
+);
+SideNavFooter.displayName = "SideNavFooter";

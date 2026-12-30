@@ -11,11 +11,18 @@ import {
   Search,
   Users,
 } from "lucide-react";
-import { ErrorNote, InfoNote, Select, TextInput, BrandMark } from "@/app/onboarding/components/ui";
-import { Button } from "@/app/components/ui/Button";
-
-
-import { Skeleton } from "@/app/components/ui/Skeleton";
+import {
+  Button,
+  ErrorNote,
+  InfoNote,
+  Select,
+  TextInput,
+  BrandMark,
+} from "@/app/onboarding/components/ui";
+import {
+  Skeleton,
+  SkeletonText,
+} from "@/app/components/ui";
 import { cn } from "@/lib/utils";
 import { COUNTRIES } from "@/lib/countries";
 import { centroidFor } from "@/lib/geo";
@@ -293,31 +300,9 @@ export default function DiscoverPage() {
 
   if (!ready || (loading && students.length === 0 && tab !== "circles" && tab !== "mine" && tab !== "elsewhere")) {
     return (
-      <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
-        <div className="mb-8 flex items-center justify-between">
-          <BrandMark />
-          <Skeleton className="h-8 w-24 rounded-full" />
-        </div>
-        <div className="mb-6 flex gap-2">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="h-9 w-28 rounded-full" />
-          ))}
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="space-y-3 rounded-2xl border border-border bg-card p-5">
-              <div className="flex items-center gap-3">
-                <Skeleton className="h-11 w-11 rounded-full" />
-                <div className="flex-1 space-y-2">
-                  <Skeleton className="h-3 w-1/2 rounded-lg" />
-                  <Skeleton className="h-3 w-1/3 rounded-lg" />
-                </div>
-              </div>
-              <Skeleton className="h-3 w-full rounded-lg" />
-              <Skeleton className="h-3 w-4/5 rounded-lg" />
-            </div>
-          ))}
-        </div>
+      <div className="w-full max-w-2xl mx-auto py-16 px-4 space-y-4">
+        <Skeleton className="h-8 w-48 mx-auto" />
+        <SkeletonText lines={3} />
       </div>
     );
   }
@@ -337,7 +322,14 @@ export default function DiscoverPage() {
         </div>
       </div>
 
-      <div className="rounded-3xl border border-border bg-card p-5 sm:p-7 shadow-[0_1px_2px_rgba(36,41,35,0.04),0_8px_24px_-12px_rgba(36,41,35,0.12)]">
+      <div
+        className={cn(
+          "p-5 sm:p-7",
+          tab === "elsewhere"
+            ? "w-full"
+            : "rounded-3xl border border-border bg-card shadow-[0_1px_2px_rgba(36,41,35,0.04),0_8px_24px_-12px_rgba(36,41,35,0.12)]"
+        )}
+      >
         {/* Welcome intro */}
         <header className="mb-5">
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
@@ -388,8 +380,9 @@ export default function DiscoverPage() {
         ) : null}
 
         {tab === "elsewhere" ? (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-            <div className="w-full space-y-4 lg:col-span-7">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center lg:gap-4">
+            {/* Globe centered; search box floats under it. Fills col 1 so there's no empty side space. */}
+            <div className="flex w-full flex-col items-center gap-4 lg:col-span-7 lg:col-start-1">
               <ElsewhereGlobe
                 countries={globe?.countries ?? []}
                 flyTo={
@@ -398,6 +391,7 @@ export default function DiscoverPage() {
                 selectedCode={countryFilter || null}
                 onCountrySelect={(code) => setCountryFilter(code)}
                 onReturnToGlobal={() => setCountryFilter("")}
+                className="mx-auto w-full max-w-2xl"
               />
               <div className="relative w-full sm:w-80">
                 <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" aria-hidden="true" />
@@ -460,7 +454,8 @@ export default function DiscoverPage() {
                 ) : null}
               </div>
             </div>
-            <div className="w-full lg:col-span-5">
+            {/* "Around the world" panel on the side — un-enclosed, floats beside the centered globe */}
+            <div className="w-full lg:col-span-4 lg:col-start-9">
               <ElsewherePanel
                 country={selectedCountry}
                 students={students}

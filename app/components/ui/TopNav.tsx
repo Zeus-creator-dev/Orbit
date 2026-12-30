@@ -1,71 +1,104 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
-import { cn, focusRing } from "./utils";
-import { BrandMark } from "@/app/onboarding/components/ui";
+import { cn } from "@/lib/utils";
 
-export function TopNav({
-  className,
-}: { className?: string }) {
-  return (
-    <nav className={cn("sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-sm", className)}>
-      <div className="flex items-center justify-between px-4 py-3 sm:px-6 sm:py-4">
-        <div className="flex items-center gap-2">
-          <Link href="/" className="flex items-center gap-2">
-            <BrandMark className="h-8 w-8" />
-          </Link>
-        </div>
-        <div className="hidden sm:flex items-center gap-2">
-          <Link href="/discover" className="text-xs font-medium text-ink hover:text-primary">
-            Explore
-          </Link>
-          <Link href="/messages" className="text-xs font-medium text-muted-foreground hover:text-ink">
-            Messages
-          </Link>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link href="/onboarding?review=1" className="text-xs font-medium text-ink hover:text-primary">
-            Profile
-          </Link>
-          <button className="text-xs font-medium text-ink hover:text-primary">
-            Sign out
-          </button>
-        </div>
-      </div>
+export interface TopNavProps extends React.HTMLAttributes<HTMLDivElement> {
+  children: React.ReactNode;
+  className?: string;
+}
+
+export const TopNav = React.forwardRef<HTMLDivElement, TopNavProps>(
+  ({ className, children, ...props }, ref) => (
+    <nav
+      ref={ref}
+      className={cn(
+        "fixed top-0 left-0 right-0 z-[50] border-b border-border bg-background/80 backdrop-blur",
+        className
+      )}
+      {...props}
+    >
+      {children}
     </nav>
-  );
+  )
+);
+TopNav.displayName = "TopNav";
+
+export interface TopNavBrandProps extends React.HTMLAttributes<HTMLAnchorElement> {
+  children: React.ReactNode;
+  className?: string;
+  href?: string;
 }
 
-export function TopNavBrand({ className }: { className?: string }) {
-  return (
-    <div className={cn("flex items-center gap-2", className)}>
-      <Link href="/" className="flex items-center gap-2">
-        <BrandMark className="h-8 w-8" />
-      </Link>
+export const TopNavBrand = React.forwardRef<HTMLAnchorElement, TopNavBrandProps>(
+  ({ children, className, href, ...props }, ref) => (
+    <a
+      ref={ref}
+      href={href}
+      className={cn("flex items-center gap-2 px-3 py-2 text-lg font-semibold tracking-tight text-foreground", className)}
+      {...props}
+    >
+      {children}
+    </a>
+  )
+);
+TopNavBrand.displayName = "TopNavBrand";
+
+export interface TopNavLinksProps extends React.HTMLAttributes<HTMLDivElement> {
+  children: React.ReactNode;
+  className?: string;
+}
+
+export const TopNavLinks = React.forwardRef<HTMLDivElement, TopNavLinksProps>(
+  ({ className, children, ...props }, ref) => (
+    <div
+      ref={ref}
+      className={cn("flex items-center gap-4 hidden md:flex", className)}
+      {...props}
+    >
+      {children}
     </div>
-  );
+  )
+);
+TopNavLinks.displayName = "TopNavLinks";
+
+export interface TopNavActionsProps extends React.HTMLAttributes<HTMLDivElement> {
+  children: React.ReactNode;
+  className?: string;
 }
 
-export function TopNavLinks({ children }: { children: React.ReactNode }) {
-  return <div className="hidden sm:flex items-center gap-2">{children}</div>;
+export const TopNavActions = React.forwardRef<HTMLDivElement, TopNavActionsProps>(
+  ({ className, children, ...props }, ref) => (
+    <div
+      ref={ref}
+      className={cn("flex items-center gap-2 ml-auto md:ml-4", className)}
+      {...props}
+    >
+      {children}
+    </div>
+  )
+);
+TopNavActions.displayName = "TopNavActions";
+
+export interface TopNavMobileTriggerProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  children: React.ReactNode;
+  className?: string;
 }
 
-export function TopNavActions({ children }: { children: React.ReactNode }) {
-  return <div className="flex items-center gap-2">{children}</div>;
-}
-
-export function TopNavMobileTrigger({ onClick }: { onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} className={cn("relative z-20", focusRing)}>
-      <span className="sr-only">Open main menu</span>
-      <div className="relative z-10 inline-block">
-        <div className="flex h-6 w-6 flex-col items-center gap-1.5 rounded-lg p-1.5">
-          <span className="block h-0.5 w-4 bg-ink transition-all"></span>
-          <span className="block h-0.5 w-4 bg-ink transition-all"></span>
-          <span className="block h-0.5 w-4 bg-ink transition-all"></span>
-        </div>
-      </div>
+export const TopNavMobileTrigger = React.forwardRef<HTMLButtonElement, TopNavMobileTriggerProps>(
+  ({ children, className, ...props }, ref) => (
+    <button
+      ref={ref}
+      className={cn(
+        "flex items-center gap-1 rounded-full border border-border bg-background px-3 py-2 text-sm font-medium transition-colors",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "disabled:cursor-not-allowed disabled:opacity-60",
+        className
+      )}
+      {...props}
+    >
+      {children}
     </button>
-  );
-}
+  )
+);
+TopNavMobileTrigger.displayName = "TopNavMobileTrigger";

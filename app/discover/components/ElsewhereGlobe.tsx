@@ -22,6 +22,8 @@ export interface ElsewhereGlobeProps {
   selectedCode: string | null;
   onCountrySelect: (code: string) => void;
   onReturnToGlobal: () => void;
+  /** Extra classes on the globe box (layout sizing). */
+  className?: string;
 }
 
 export interface ElsewhereGlobeHandle {
@@ -30,17 +32,17 @@ export interface ElsewhereGlobeHandle {
 
 /**
  * The Elsewhere 3D globe (PRD §7.1–§7.3): a slowly spinning off-white globe
- * with black country outlines and a camera fly-to for search.
- * The globe is a viewer — it renders reference geometry and the aggregate labels
- * the API already computed; it never plots individual users or their locations
- * (PRD §8).
+ * with black country outlines, restrained aggregate connection arcs and a
+ * camera fly-to for search. The globe is a viewer — it renders reference
+ * geometry and the aggregate labels the API already computed; it never
+ * plots individual users or their locations (PRD §8).
  *
  * Look: the base sphere is disabled (`showGlobe: false`); the globe is drawn
  * entirely by the off-white country polygons with charcoal outlines, so it
  * reads as an outlined globe floating on the page background.
  */
 export const ElsewhereGlobe = forwardRef<ElsewhereGlobeHandle, ElsewhereGlobeProps>(
-  function ElsewhereGlobe({ flyTo, selectedCode, onCountrySelect, onReturnToGlobal }, ref) {
+  function ElsewhereGlobe({ flyTo, selectedCode, onCountrySelect, onReturnToGlobal, className }, ref) {
     const containerRef = useRef<HTMLDivElement>(null);
     const globeRef = useRef<GlobeMethods | undefined>(undefined);
     const [dimensions, setDimensions] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
@@ -101,14 +103,14 @@ export const ElsewhereGlobe = forwardRef<ElsewhereGlobeHandle, ElsewhereGlobePro
     const isHighlighted = (d: object) => d === hover || (selectedCode !== null && codeOf(d) === selectedCode);
 
     return (
-      <div ref={containerRef} className="relative h-[420px] w-full overflow-hidden rounded-3xl bg-[#F6F5F0] sm:h-[480px]">
+      <div ref={containerRef} className={"relative h-[280px] w-full sm:h-[400px] lg:h-[460px] " + (className ?? "")}>
         {dimensions.width > 0 && dimensions.height > 0 ? (
           <div className="h-full w-full">
             <GlobeC
               ref={globeRef}
               width={dimensions.width}
               height={dimensions.height}
-              backgroundColor="#F6F5F0"
+              backgroundColor="rgba(0,0,0,0)"
               showGlobe={false}
               showAtmosphere={false}
               polygonsData={features}
@@ -116,7 +118,7 @@ export const ElsewhereGlobe = forwardRef<ElsewhereGlobeHandle, ElsewhereGlobePro
               polygonAltitude={(d) => (isHighlighted(d) ? 0.14 : 0.03)}
               polygonCapColor={(d) => (isHighlighted(d) ? "#E4E8DA" : "#FBFAF4")}
               polygonSideColor={() => "#E3E0D4"}
-              polygonStrokeColor={() => "#242923"}
+              polygonStrokeColor={() => "#000000"}
               polygonsTransitionDuration={300}
               onGlobeReady={() => {
                 const controls = globeRef.current?.controls();
@@ -130,6 +132,8 @@ export const ElsewhereGlobe = forwardRef<ElsewhereGlobeHandle, ElsewhereGlobePro
                 const code = (p as { properties?: { ISO_A2?: string } } | undefined)?.properties?.ISO_A2;
                 if (code && code !== "-99") onCountrySelect(code);
               }}
+              arcsData={[]}
+              arcsTransitionDuration={0}
             />
           </div>
         ) : null}
@@ -144,3 +148,7 @@ export const ElsewhereGlobe = forwardRef<ElsewhereGlobeHandle, ElsewhereGlobePro
     );
   }
 );
+
+
+
+

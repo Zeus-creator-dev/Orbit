@@ -1,35 +1,31 @@
 "use client";
 
 import * as React from "react";
-import { cn } from "./utils";
+import { cn } from "@/lib/utils";
 
-type BadgeVariant =
-  | "default"
-  | "secondary"
-  | "destructive"
-  | "outline";
-
-export function Badge({
-  variant = "default",
-  className,
-  children,
-}: {
-  variant?: BadgeVariant;
+export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
+  variant?: "default" | "secondary" | "destructive" | "outline";
   className?: string;
-  children: React.ReactNode;
-}) {
-  const base = cn(
-    "inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors",
-  );
-  const variants: Record<BadgeVariant, string> = {
-    default: "bg-ink text-background",
-    secondary: "bg-muted text-ink",
-    destructive: "border border-destructive/30 text-destructive",
-    outline: "border border-border text-muted-foreground bg-background",
-  };
-  return (
-    <span className={cn(base, variants[variant], className)}>
-      {children}
-    </span>
-  );
 }
+
+const variantStyles = {
+  default: "bg-foreground text-background",
+  secondary: "bg-muted text-muted-foreground",
+  destructive: "bg-destructive text-background",
+  outline: "border border-border text-foreground",
+};
+
+export const Badge = React.forwardRef<HTMLSpanElement, BadgeProps>(
+  ({ className, variant = "default", ...props }, ref) => (
+    <span
+      ref={ref}
+      className={cn(
+        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors",
+        variantStyles[variant],
+        className
+      )}
+      {...props}
+    />
+  )
+);
+Badge.displayName = "Badge";

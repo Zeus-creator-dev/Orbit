@@ -1,26 +1,29 @@
 "use client";
 
 import * as React from "react";
-import { AlertCircle } from "lucide-react";
-import { cn } from "./utils";
+import { AlertCircle, ChevronDown } from "lucide-react";
+import { cn } from "@/lib/utils";
 
-export function Field({
-  label,
-  hint,
-  htmlFor,
-  error,
-  children,
-}: {
+const inputClass = cn(
+  "w-full rounded-xl border border-input bg-background px-3.5 h-11 text-sm text-foreground",
+  "placeholder:text-muted-foreground/60",
+  "focus:outline-none focus:border-transparent focus:ring-2 focus:ring-ring",
+  "disabled:cursor-not-allowed disabled:opacity-60"
+);
+
+export interface FieldProps {
   label: string;
   hint?: string;
   htmlFor?: string;
   error?: string | null;
   children: React.ReactNode;
-}) {
+}
+
+export function Field({ label, hint, htmlFor, error, children }: FieldProps) {
   return (
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between gap-2">
-        <label htmlFor={htmlFor} className="text-sm font-semibold text-ink">
+        <label htmlFor={htmlFor} className="text-sm font-medium text-foreground">
           {label}
         </label>
         {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
@@ -36,65 +39,54 @@ export function Field({
   );
 }
 
-export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
-  const { className, ...rest } = props;
-  return (
+export const Label = React.forwardRef<HTMLLabelElement, React.LabelHTMLAttributes<HTMLLabelElement>>(
+  ({ className, ...props }, ref) => (
+    <label
+      ref={ref}
+      className={cn("text-sm font-medium text-foreground", className)}
+      {...props}
+    />
+  )
+);
+Label.displayName = "Label";
+
+export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
+  ({ className, ...props }, ref) => (
     <input
-      className={cn(
-        "w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-sm text-ink placeholder:text-muted-foreground/60",
-        "focus:outline-none focus:border-transparent focus:ring-2 focus:ring-ring",
-        "disabled:cursor-not-allowed disabled:opacity-50",
-        className,
-      )}
-      {...rest}
+      ref={ref}
+      className={cn(inputClass, className)}
+      {...props}
     />
-  );
-}
+  )
+);
+Input.displayName = "Input";
 
-export function Textarea(
-  props: React.TextareaHTMLAttributes<HTMLTextAreaElement>,
-) {
-  const { className, ...rest } = props;
-  return (
+export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(
+  ({ className, ...props }, ref) => (
     <textarea
-      className={cn(
-        "w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-sm text-ink placeholder:text-muted-foreground/60",
-        "focus:outline-none focus:border-transparent focus:ring-2 focus:ring-ring",
-        "disabled:cursor-not-allowed disabled:opacity-50",
-        className,
-      )}
-      {...rest}
+      ref={ref}
+      className={cn(inputClass, "py-2.5 leading-relaxed", className)}
+      {...props}
     />
-  );
-}
+  )
+);
+Textarea.displayName = "Textarea";
 
-export function Select({
-  className,
-  children,
-  ...rest
-}: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return (
+export const Select = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement>>(
+  ({ className, children, ...props }, ref) => (
     <div className="relative">
       <select
-        className={cn(
-          "w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-sm text-ink appearance-none cursor-pointer pr-9",
-          "focus:outline-none focus:border-transparent focus:ring-2 focus:ring-ring",
-          className,
-        )}
-        {...rest}
+        ref={ref}
+        className={cn(inputClass, "appearance-none pr-9 cursor-pointer", className)}
+        {...props}
       >
         {children}
       </select>
-      <svg
+      <ChevronDown
         className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        viewBox="0 0 24 24"
         aria-hidden="true"
-      >
-        <path d="M19 9l-7 7-7-7" />
-      </svg>
+      />
     </div>
-  );
-}
+  )
+);
+Select.displayName = "Select";

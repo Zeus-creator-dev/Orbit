@@ -1,125 +1,155 @@
 "use client";
 
 import * as React from "react";
-import { cn, focusRing } from "./utils";
 import { X } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 const DialogContext = React.createContext<{
-  isOpen: boolean;
+  open: boolean;
   onOpenChange: (open: boolean) => void;
 } | null>(null);
 
-export function DialogProvider({
-  children,
-  isOpen,
-  onOpenChange,
-}: {
+export interface DialogProps {
+  open?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
   children: React.ReactNode;
-  isOpen: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  return (
-    <DialogContext.Provider value={{ isOpen, onOpenChange }}>
-      {children}
-    </DialogContext.Provider>
-  );
 }
 
-export function DialogTrigger({ children }: { children: React.ReactNode }) {
-  const ctx = React.useContext(DialogContext);
-  if (!ctx) return <>{children}</>;
-  return (
-    <button
-      type="button"
-      onClick={() => ctx.onOpenChange(true)}
-      {...ctx}
-    >
-      {children}
-    </button>
-  );
-}
+export const Dialog: React.FC<DialogProps> = ({ open, defaultOpen = false, onOpenChange, children }) => {
+  const [isOpen, setIsOpen] = React.useState(defaultOpen);
 
-export function DialogContent({
-  children,
-  onClose,
-  className,
-}: {
-  children: React.ReactNode;
-  onClose?: () => void;
-  className?: string;
-}) {
-  const ctx = React.useContext(DialogContext);
-  const [mounted, setMounted] = React.useState(false);
+  const controlledOpen = open !== undefined ? open : isOpen;
 
-  React.useEffect(() => {
-    setMounted(true);
-    return () => {
-      if (ctx) ctx.onOpenChange(false);
-    };
-  }, [ctx]);
-
-  const close = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape" && onClose) onClose();
+  const handleOpenChange = (next: boolean) => {
+    if (open === undefined) setIsOpen(next);
+    onOpenChange?.(next);
   };
 
-  if (!ctx?.isOpen || !mounted) return null;
+  return (
+    <DialogContext.Provider value={{ open: controlledOpen, onOpenChange: handleOpenChange }}>
+      {children}
+      {controlledOpen && <DialogOverlay />}
+    </DialogContext.Provider>
+  );
+};
+Dialog.displayName = "Dialog";
+
+const DialogOverlay: React.FC = () => {
+  const { onOpenChange } = React.useContext(DialogContext)!;
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      onOpenChange(false);
+    }
+  };
 
   return (
-    <>
-      <div
-        className={cn(
-          "fixed inset-0 z-50 bg-background/80 backdrop-blur-sm transition-opacity",
-          "animate-fade",
-        )}
-        onClick={(e) => {
-          e.stopPropagation();
-          onClose?.();
-        }}
-      />
-      <div
-        className={cn(
-          "fixed inset-0 z-50 flex items-center justify-center p-4",
-          className,
-        )}
-        onKeyDown={close}
+    <div
+      onKeyDown={handleKeyDown}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onOpenChange(false);
+      }}
+      className="fixed inset-0 z-[100] flex items-center justify-center"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" />
+    </div>
+  );
+};
+
+export interface DialogTriggerProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  children: React.ReactNode;
+}
+
+export const DialogTrigger = React.forwardRef<HTMLButtonElement, DialogTriggerProps>(
+  ({ children, ...props }, ref) => {
+    const { open, onOpenChange } = React.useContext(DialogContext)!;
+
+    return (
+      <button
+        ref={ref}
+        onClick={() => onOpenChange(!open)}
+        aria-expanded={open}
+        {...props}
       >
-        <div
-          className={cn(
-            "rounded-2xl border border-border bg-card p-6 shadow-lg",
-            "animate-scale-in",
-          )}
-        >
-          <button
-            type="button"
-            onClick={() => onClose?.()}
-            className={cn("absolute right-3 top-3 rounded-full p-1 text-muted-foreground hover:bg-muted", focusRing)}
-            aria-label="Close"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-          {children}
-        </div>
-      </div>
-    </>
-  );
+        {children}
+      </button>
+    );
+  }
+);
+DialogTrigger.displayName = "DialogTrigger";
+
+export interface DialogContentProps extends React.HTMLAttributes<HTMLDivElement> {
+  className?: string;
 }
 
-export function DialogHeader({ children, className }: { children?: React.ReactNode; className?: string }) {
-  return <div className={cn("flex flex-col space-y-1.5 sm:space-y-2 sm:start", className)}>{children}</div>;
-}
-export function DialogTitle({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <h2 className={cn("text-lg font-semibold text-ink tracking-tight", className)}>{children}</h2>;
-}
-export function DialogDescription({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <p className={cn("text-sm text-muted-foreground", className)}>{children}</p>;
-}
-export function DialogFooter({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("mt-5 flex items-center gap-2", className)}>{children}</div>;
-}
-export function DialogClose({ onClick }: { onClick?: () => void }) {
-  return (
-    <button type="button" onClick={onClick} className={cn("absolute right-3 top-3 rounded-full p-1 text-muted-foreground hover:bg-muted", focusRing)} aria-label="Close">
-      <X className="h-4 w-4" aria-hidden="true" />
-    </button>
-  );
-}
+export const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps>(
+  ({ className, children, ...props }, ref) => (
+    <div
+      ref={ref}
+      className={cn(
+        "relative z-[101] w-full max-w-lg rounded-3xl border border-border bg-card shadow-[0_1px_2px_rgba(36,41,35,0.04),0_24px_48px_-16px_rgba(36,41,35,0.12)] animate-step sm:mx-auto sm:mt-8 sm:max-w-md sm:rounded-3xl",
+        className
+      )}
+      {...props}
+    >
+      {children}
+    </div>
+  )
+);
+DialogContent.displayName = "DialogContent";
+
+export const DialogHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
+    <div ref={ref} className={cn("flex flex-col space-y-1.5 sm:space-y-2 px-8 pt-8 sm:pt-10", className)} {...props} />
+  )
+);
+DialogHeader.displayName = "DialogHeader";
+
+export const DialogTitle = React.forwardRef<HTMLHeadingElement, React.HTMLAttributes<HTMLHeadingElement>>(
+  ({ className, ...props }, ref) => (
+    <h2 ref={ref} className={cn("text-xl font-semibold tracking-tight text-foreground sm:text-2xl", className)} {...props} />
+  )
+);
+DialogTitle.displayName = "DialogTitle";
+
+export const DialogDescription = React.forwardRef<
+  HTMLParagraphElement,
+  React.HTMLAttributes<HTMLParagraphElement>
+>(({ className, ...props }, ref) => (
+  <p ref={ref} className={cn("text-sm leading-relaxed text-muted-foreground", className)} {...props} />
+));
+DialogDescription.displayName = "DialogDescription";
+
+export const DialogFooter = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
+    <div ref={ref} className={cn("flex items-center gap-4 border-t border-border pt-6 pb-8 px-8", className)} {...props} />
+  )
+);
+DialogFooter.displayName = "DialogFooter";
+
+export const DialogClose = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttributes<HTMLButtonElement>>(
+  ({ className, ...props }, ref) => {
+    const { onOpenChange } = React.useContext(DialogContext)!;
+
+    return (
+      <button
+        ref={ref}
+        onClick={() => onOpenChange(false)}
+        className={cn(
+          "rounded-full p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+          className
+        )}
+        {...props}
+        aria-label="Close"
+      >
+        <X className="h-5 w-5" aria-hidden="true" />
+      </button>
+    );
+  }
+);
+DialogClose.displayName = "DialogClose";
