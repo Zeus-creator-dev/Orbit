@@ -118,7 +118,7 @@ export function ProfileCard({
         <div className="flex min-w-0 items-center gap-3">
           <Avatar src={student.avatar_url} name={name} size="md" />
           <div className="min-w-0">
-            <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+            <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-ink">
               <span className="truncate">{name}</span>
               {student.is_demo ? (
                 <Badge variant="outline" className="shrink-0 px-1.5 py-px text-[10px]">

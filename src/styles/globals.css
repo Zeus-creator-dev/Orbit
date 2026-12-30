@@ -11,6 +11,7 @@
 
   --color-background: #f6f5f0;
   --color-foreground: #242923;
+  --color-ink: #242923; /* charcoal accent used by buttons, chips, checked states */
 
   --color-card: #fcfbf7;
   --color-card-foreground: #242923;
