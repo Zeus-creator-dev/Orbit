@@ -45,7 +45,13 @@ export function Step8Discovery({ onSave, onBack, saving, error }: StepProps) {
     setPrefs((prev) => ({ ...prev, [key]: value }));
 
   const submit = () =>
-    onSave(8, prefs as unknown as Record<string, unknown>);
+    onSave(8, {
+      ...prefs,
+      // discoveryPreferencesSchema requires these booleans; this step has no
+      // toggles for them, so send the same defaults the profile page uses.
+      discover_communities: true,
+      discover_circles: true,
+    } as unknown as Record<string, unknown>);
 
   const visibility = prefs.profile_visibility;
 

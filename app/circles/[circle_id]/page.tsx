@@ -33,11 +33,18 @@ export default function CircleDetailPage() {
   const [me, setMe] = useState<string | null>(null);
   const realtimeMessages = useConversationMessages({ conversationId: conversation?.id ?? null, messages, me });
 
-  // Load conversation
+  // Check auth status first (logged-out users should be redirected, not see error screens)
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
+        const statusRes = await fetch("/api/onboarding/status", { cache: "no-store" });
+        const status = (await statusRes.json()) as { authenticated: boolean; onboardingCompleted: boolean };
+        if (!status.authenticated || !status.onboardingCompleted) {
+          router.replace(status.authenticated ? "/discover" : "/sign-in");
+          return;
+        }
+        setLoading(true);
         const res = await fetch(`/api/circles/${circleId}/conversation`, { cache: "no-store" });
         if (!res.ok) {
           const err = await res.json();
@@ -63,7 +70,7 @@ export default function CircleDetailPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, [circleId]);
+  }, [circleId, router]);
 
   // Load messages when conversation is ready
   useEffect(() => {
@@ -229,7 +236,6 @@ export default function CircleDetailPage() {
           />
           <button
             type="submit"
-            onClick={submitForm}
             disabled={!conversation?.id || loading}
             className={cn(
               "inline-flex items-center justify-center rounded-lg px-3 py-2 text-xs font-medium transition-colors",

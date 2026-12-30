@@ -40,7 +40,11 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // Redirect to onboarding or home
-  const redirectTo = searchParams.get("redirectTo") || "/onboarding";
-  return NextResponse.redirect(new URL(redirectTo, request.url));
+  // Redirect to onboarding or home — same-origin paths only (no open redirect).
+  const rawRedirect = searchParams.get("redirectTo");
+  const safeRedirect =
+    rawRedirect && rawRedirect.startsWith("/") && !rawRedirect.startsWith("//")
+      ? rawRedirect
+      : "/onboarding";
+  return NextResponse.redirect(new URL(safeRedirect, request.url));
 }
