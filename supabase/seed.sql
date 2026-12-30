@@ -86,6 +86,17 @@ values
  ('d0000000-0000-4000-8000-000000000005', 'demo-ken@orbit.example', crypt('orbit-demo', gen_salt('bf')), now(), '{"is_demo": true}', '{}', now(), now(), 'authenticated', 'authenticated')
 on conflict (id) do nothing;
 
+-- Create identity rows for demo users so password-based sign-in works.
+-- Supabase GoTrue requires auth.identities rows for credential-based auth.
+insert into auth.identities (id, user_id, provider, access_token, refresh_token, expires_in, token_changed_at, created_at, updated_at, hashed_password, email_confirmed_at, is_superuser, rule_name, identities_data, last_sign_in_at, current_sign_in_at, current_sign_in_ip, previous_sign_in_at)
+values
+ (gen_random_uuid(), 'd0000000-0000-4000-8000-000000000001', 'email', null, null, null, null, now(), now(), crypt('orbit-demo', gen_salt('bf')), now(), false, 'default', '{}', now(), now(), null, now()),
+ (gen_random_uuid(), 'd0000000-0000-4000-8000-000000000002', 'email', null, null, null, null, now(), now(), crypt('orbit-demo', gen_salt('bf')), now(), false, 'default', '{}', now(), now(), null, now()),
+ (gen_random_uuid(), 'd0000000-0000-4000-8000-000000000003', 'email', null, null, null, null, now(), now(), crypt('orbit-demo', gen_salt('bf')), now(), false, 'default', '{}', now(), now(), null, now()),
+ (gen_random_uuid(), 'd0000000-0000-4000-8000-000000000004', 'email', null, null, null, null, now(), now(), crypt('orbit-demo', gen_salt('bf')), now(), false, 'default', '{}', now(), now(), null, now()),
+ (gen_random_uuid(), 'd0000000-0000-4000-8000-000000000005', 'email', null, null, null, null, now(), now(), crypt('orbit-demo', gen_salt('bf')), now(), false, 'default', '{}', now(), now(), null, now())
+on conflict (user_id) do nothing;
+
 update public.profiles set
   display_name = 'Maya Chen', username = 'demo-maya',
   bio = 'Building tiny AI tools between lectures. Looking for people to ship side projects with.',
