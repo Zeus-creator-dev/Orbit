@@ -29,8 +29,7 @@ const GlobeC = Globe as unknown as GlobeComponent;
 /**
  * Orbit's landing-page globe: the outlined, slowly-spinning Elsewhere globe
  * (off-white country polygons with charcoal outlines, PRD §7.1) re-styled for
- * the dark hero, with glowing connection points and white animated arcs that
- * link continents to signal a global community.
+ * the dark hero, with glowing connection points to signal a global community.
  *
  * Everything is demonstration data — the globe communicates "a connected
  * world" and never plots real users or their locations.
@@ -63,25 +62,6 @@ const POINTS: Array<{
   { id: "tok", name: "Tokyo", lat: 35.7, lng: 139.7, major: true },
   { id: "syd", name: "Sydney", lat: -33.9, lng: 151.2 },
 ];
-
-/** Curved connection lines between the points above (illustrative). */
-const ARCS = [
-  { source: "lon", target: "nyc" },
-  { source: "lon", target: "nai" },
-  { source: "nai", target: "syd" },
-  { source: "tok", target: "syd" },
-  { source: "tok", target: "mu" },
-  { source: "sf", target: "mu" },
-  { source: "sa", target: "mx" },
-  { source: "ber", target: "mu" },
-];
-
-const byId = (id: string) => POINTS.find((p) => p.id === id)!;
-const arcData = ARCS.map((a) => {
-  const s = byId(a.source);
-  const t = byId(a.target);
-  return { startLat: s.lat, startLng: s.lng, endLat: t.lat, endLng: t.lng };
-});
 
 export interface OrbitGlobeProps {
   className?: string;
@@ -182,17 +162,24 @@ export const OrbitGlobe = forwardRef<OrbitGlobeHandle, OrbitGlobeProps>(
       if (!globe) return;
 
       const controls = globe.controls();
-      const idle = () =>
-        reducedRef.current || draggingRef.current || hiddenRef.current || !onscreenRef.current;
-      // Continuous rotation is driven by OrbitControls.autoRotate. When idle
-      // (reduced-motion, mid-drag, hidden tab or off-screen) stop the spin and
-      // pause the globe's own animated layers (arc dash) to save CPU/GPU. The
-      // renderer loop keeps running, so the camera settles on resume.
+      // Spin off while reduced-motion, mid-drag, hidden tab or off-screen.
+      // The render loop pauses only when hidden/off-screen (or reduced-motion
+      // with no active drag): a paused loop never calls controls.update(),
+      // so the camera would freeze mid-drag — the root cause of "click and
+      // turn and it freezes".
+      const spinOn = () =>
+        !reducedRef.current &&
+        !draggingRef.current &&
+        !hiddenRef.current &&
+        onscreenRef.current;
+      const loopOff = () =>
+        hiddenRef.current ||
+        !onscreenRef.current ||
+        (reducedRef.current && !draggingRef.current);
       const sync = () => {
-        const off = idle();
-        controls.autoRotate = !off;
+        controls.autoRotate = spinOn();
         controls.autoRotateSpeed = 0.5;
-        if (off) globe.pauseAnimation();
+        if (loopOff()) globe.pauseAnimation();
         else globe.resumeAnimation();
       };
 
@@ -283,19 +270,6 @@ export const OrbitGlobe = forwardRef<OrbitGlobeHandle, OrbitGlobeProps>(
               pointAltitude={(d) => ((d as { major?: boolean }).major ? 0.028 : 0.02)}
               pointResolution={quality === "high" ? 40 : 16}
               pointsTransitionDuration={300}
-              // Connection arcs — charcoal reads against the off-white continents.
-              arcsData={arcData}
-              arcStartLat={(d) => (d as { startLat: number }).startLat}
-              arcStartLng={(d) => (d as { startLng: number }).startLng}
-              arcEndLat={(d) => (d as { endLat: number }).endLat}
-              arcEndLng={(d) => (d as { endLng: number }).endLng}
-              arcColor={() => "rgba(0,0,0,0.75)"}
-              arcStroke={1}
-              arcAltitude={0.12}
-              arcDashLength={quality === "high" && !reduced ? 4 : 0}
-              arcDashGap={quality === "high" && !reduced ? 2.4 : 0}
-              arcDashAnimateTime={quality === "high" && !reduced ? 5000 : 0}
-              arcsTransitionDuration={0}
               onGlobeReady={() => {
                 const c = globeRef.current?.controls();
                 // A marketing hero must not trap the page scroll — drop wheel
